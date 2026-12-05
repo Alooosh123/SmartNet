@@ -17,3 +17,4 @@ routeros-api>=0.17.0,<1
 alembic>=1.13.2,<2
 PyJWT>=2.13.0,<3
 openai>=1.40,<3
+mcp>=2.3.0,<3

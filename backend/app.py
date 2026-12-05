@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from collections import deque
 from time import monotonic
@@ -20,8 +20,10 @@ from services.auth_service import auth_service
 from services.subscription_agent import subscription_agent_loop
 from services.network_observer import network_observer_loop
 from api.routes import auth, mikrotik, cards, client, wallet_monitor, automation
+from services.mcp_server import SmartNetAdminBearerMiddleware, create_mcp_http_app, mcp_server
 
 logger = logging.getLogger(__name__)
+mcp_http_app = create_mcp_http_app() if settings.MCP_ENABLED else None
 
 
 async def run_sqlite_migrations(conn) -> None:
@@ -141,14 +143,18 @@ async def lifespan(app: FastAPI):
             await session.commit()
             logger.warning("Initial SmartNet administrator created from environment configuration.")
 
-    stop_event = asyncio.Event()
-    agent_task = asyncio.create_task(subscription_agent_loop(stop_event))
-    observer_task = asyncio.create_task(network_observer_loop(stop_event))
-    try:
-        yield
-    finally:
-        stop_event.set()
-        await asyncio.gather(agent_task, observer_task, return_exceptions=True)
+    async with AsyncExitStack() as stack:
+        if mcp_http_app is not None:
+            await stack.enter_async_context(mcp_server.session_manager.run())
+
+        stop_event = asyncio.Event()
+        agent_task = asyncio.create_task(subscription_agent_loop(stop_event))
+        observer_task = asyncio.create_task(network_observer_loop(stop_event))
+        try:
+            yield
+        finally:
+            stop_event.set()
+            await asyncio.gather(agent_task, observer_task, return_exceptions=True)
 
 
 app = FastAPI(title="SmartNet API", version="1.1.0", lifespan=lifespan)
@@ -202,6 +208,8 @@ def _rate_limit_policy(method: str, path: str):
         return ("wallet-device-events", 60, 60)
     if path == "/api/v1/wallet-monitor/device/heartbeat":
         return ("wallet-device-heartbeat", 12, 60)
+    if path in {"/mcp", "/mcp/"}:
+        return ("mcp", 30, 60)
     if path == "/api/v1/automation/dispatch":
         return ("agent-dispatch", 5, 60)
     if len(parts) == 6 and parts[:4] == ["api", "v1", "automation", "agents"] and parts[5] == "invoke":
@@ -239,11 +247,15 @@ async def enforce_request_rate_limits(request: Request, call_next):
 is_development = settings.ENVIRONMENT.lower() != "production"
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=list(dict.fromkeys([*settings.CORS_ORIGINS, *settings.MCP_ALLOWED_ORIGINS])),
     allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$" if is_development else None,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Webhook-Secret", "X-Registration-Token"],
+    allow_headers=[
+        "Authorization", "Content-Type", "X-Webhook-Secret", "X-Registration-Token",
+        "MCP-Protocol-Version", "MCP-Session-Id", "Last-Event-ID",
+    ],
+    expose_headers=["MCP-Session-Id"],
 )
 
 static_dir = Path(__file__).resolve().parent / "static"
@@ -263,6 +275,8 @@ app.include_router(cards.router)
 app.include_router(client.router)
 app.include_router(wallet_monitor.router)
 app.include_router(automation.router)
+if mcp_http_app is not None:
+    app.mount("/mcp", SmartNetAdminBearerMiddleware(mcp_http_app), name="smartnet-mcp")
 
 
 @app.get("/")

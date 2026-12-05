@@ -68,6 +68,18 @@ class Settings(BaseSettings):
     N8N_WEBHOOK_AUTH_VALUE: Optional[str] = None
     N8N_TIMEOUT_SECONDS: int = 12
 
+    # Optional MCP Streamable HTTP endpoint. Only active SmartNet administrators
+    # authenticated with an existing Bearer JWT may use its tools.
+    MCP_ENABLED: bool = False
+    MCP_ALLOWED_HOSTS: List[str] = Field(default_factory=lambda: [
+        "localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*",
+    ])
+    MCP_ALLOWED_ORIGINS: List[str] = Field(default_factory=lambda: [
+        "http://localhost:5173", "http://127.0.0.1:5173",
+        "http://localhost:4173", "http://127.0.0.1:4173",
+        "http://localhost:6274", "http://127.0.0.1:6274",
+    ])
+
     # Dify Workflow API bridge. The app API key is stored server-side only.
     DIFY_ENABLED: bool = False
     DIFY_BASE_URL: Optional[str] = None  # Origin only, e.g. https://api.dify.ai
@@ -166,7 +178,33 @@ class Settings(BaseSettings):
             # Retain n8n as a backwards-compatible default but fail closed at invocation time.
             pass
 
+        if self.MCP_ENABLED:
+            if not self.MCP_ALLOWED_HOSTS or not self.MCP_ALLOWED_ORIGINS:
+                raise ValueError("MCP_ALLOWED_HOSTS and MCP_ALLOWED_ORIGINS are required when MCP_ENABLED is true.")
+            if any(
+                not host or "://" in host or any(char in host for char in "/?#@")
+                for host in self.MCP_ALLOWED_HOSTS
+            ):
+                raise ValueError("MCP_ALLOWED_HOSTS must contain host names only, optionally with :* port patterns.")
+            for origin in self.MCP_ALLOWED_ORIGINS:
+                parsed_origin = urlsplit(origin)
+                if (
+                    parsed_origin.scheme not in {"http", "https"}
+                    or not parsed_origin.hostname
+                    or parsed_origin.username
+                    or parsed_origin.password
+                    or parsed_origin.path not in {"", "/"}
+                    or parsed_origin.query
+                    or parsed_origin.fragment
+                ):
+                    raise ValueError("MCP_ALLOWED_ORIGINS must contain exact HTTP(S) origins without paths or credentials.")
+
         if self.ENVIRONMENT.lower() == "production":
+            if self.MCP_ENABLED and any(not origin.startswith("https://") for origin in self.MCP_ALLOWED_ORIGINS):
+                raise ValueError("MCP_ALLOWED_ORIGINS must contain only HTTPS origins in production.")
+            local_mcp_hosts = {"localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*", "[::1]", "[::1]:*"}
+            if self.MCP_ENABLED and all(host.lower() in local_mcp_hosts for host in self.MCP_ALLOWED_HOSTS):
+                raise ValueError("MCP_ALLOWED_HOSTS must include the real public SmartNet API hostname in production.")
             insecure = {
                 "SECRET_KEY": self.SECRET_KEY,
                 "PAYMENT_WEBHOOK_SECRET": self.PAYMENT_WEBHOOK_SECRET,
