@@ -17,6 +17,10 @@ from services.n8n_agent_client import (
     AGENT_WEBHOOK_PATHS,
     BLOCKED_TASKS,
     TASK_TO_AGENT,
+)
+from services.agent_runtime import (
+    DifyAgentTransportError,
+    DifyIntegrationDisabled,
     N8nAgentTransportError,
     N8nIntegrationDisabled,
     invoke_agent,
@@ -105,27 +109,50 @@ def _audit(
 
 
 def _map_n8n_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, N8nIntegrationDisabled):
+    if isinstance(exc, (N8nIntegrationDisabled, DifyIntegrationDisabled)):
         return HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="تكامل وكلاء n8n غير مفعّل أو أن إعدادات الاتصال غير مكتملة.",
+            detail="محرك وكلاء SmartNet غير مفعّل أو أن إعدادات الاتصال غير مكتملة.",
         )
+    if isinstance(exc, DifyAgentTransportError):
+        if exc.status_code == 429:
+            headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+            return HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="وصل محرك Dify أو مزود النموذج إلى حد الطلبات. أعد المحاولة لاحقاً.",
+                headers=headers,
+            )
+        if exc.status_code in {401, 403}:
+            return HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="رفض Dify مفتاح التطبيق أو صلاحية الوصول. راجع إعدادات Dify server-side.",
+            )
     return HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
-        detail="تعذر الوصول إلى وكيل SmartNet في n8n أو استلام استجابة صالحة.",
+        detail="تعذر الوصول إلى محرك وكلاء SmartNet أو استلام استجابة صالحة.",
     )
 
 
 @router.get("/agents")
 async def list_automation_agents(_admin=Depends(get_current_admin)):
     """Return the static allow-list and whether the optional n8n bridge is configured."""
+    provider = settings.AGENT_RUNTIME
+    enabled = (
+        settings.N8N_ENABLED if provider == "n8n"
+        else settings.DIFY_ENABLED if provider == "dify"
+        else False
+    )
     return {
-        "enabled": settings.N8N_ENABLED,
+        "enabled": enabled,
+        "provider": provider,
         "agents": [
             {
                 "id": agent_id,
                 "name": AGENT_NAMES[agent_id],
-                "webhook_path": f"/webhook/{AGENT_WEBHOOK_PATHS[agent_id]}",
+                "webhook_path": (
+                    f"/webhook/{AGENT_WEBHOOK_PATHS[agent_id]}"
+                    if provider == "n8n" else None
+                ),
                 "execution_mode": "read_only_advisory",
             }
             for agent_id in sorted(AGENT_WEBHOOK_PATHS)
