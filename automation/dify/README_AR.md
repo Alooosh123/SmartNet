@@ -84,7 +84,21 @@ Dify يوفر Workflow API بوضع `blocking`، ويعيد مخرجات الت�
 
 ## 4. إعداد FastAPI في SmartNet
 
-في ملف البيئة المحمي `backend/.env` (وليس ملف `.env.example`)، اضبط:
+أضفت سكربت إعداد آمن لـWindows يتأكد أولاً من صلاحية مفتاح Dify ونوع التطبيق عبر `GET /v1/info` دون تشغيل النموذج، ثم يحفظ المفتاح محلياً في `backend/.env` وينشئ نسخة احتياطية. لا يطبع المفتاح ولا يضعه في Git.
+
+بعد سحب آخر تحديث من `main`، شغّل من PowerShell:
+
+~~~powershell
+cd D:\SmartNet
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\backend\scripts\Configure-Dify-SmartNet.ps1 -RunSmokeTest
+~~~
+
+عند المطالبة، الصق **مفتاح API الخاص بتطبيق Workflow في Dify**؛ الإدخال مخفي. سيجري السكربت اختباراً واحداً فقط للوكيل 01 بعد التحقق من المفتاح. هذا الاختبار يستهلك تشغيل Workflow واحداً من حصتك. لن يشغّل الوكلاء الـ13 دفعة واحدة. إذا لم ترد تنفيذ طلب النموذج الآن، احذف الخيار `-RunSmokeTest` وسيكتفي السكربت بفحص المصادقة وحفظ الإعدادات.
+
+يتطلب الاختبار أن يكون تطبيق Dify منشوراً، ومدخلاته النصية `agent_id` و`request_id` و`payload_json`، ومخرجه `result_json` كما هو موضح أعلاه. عند النجاح يعرض السكربت حالة التشغيل فقط دون طباعة محتوى المفتاح أو تفاصيل غير لازمة.
+
+في ملف البيئة المحمي `backend/.env` (وليس ملف `.env.example`)، القيم المتوقعة هي:
 
 ~~~dotenv
 AGENT_RUNTIME=dify
