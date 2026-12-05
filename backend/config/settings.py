@@ -57,12 +57,23 @@ class Settings(BaseSettings):
     NETWORK_ALERT_CPU_THRESHOLD: int = 85
     NETWORK_ALERT_FREE_MEMORY_MB: int = 32
 
+    # Select the optional AI-agent orchestration runtime. Keep "n8n" as the
+    # backwards-compatible default; "dify" calls one published Dify Workflow app.
+    AGENT_RUNTIME: str = "n8n"  # "n8n", "dify", or "none"
+
     # Optional guarded outbound bridge from the admin API to local/private n8n webhooks.
     N8N_ENABLED: bool = False
     N8N_BASE_URL: Optional[str] = None
     N8N_WEBHOOK_AUTH_HEADER: str = "X-SmartNet-Agent-Key"
     N8N_WEBHOOK_AUTH_VALUE: Optional[str] = None
     N8N_TIMEOUT_SECONDS: int = 12
+
+    # Dify Workflow API bridge. The app API key is stored server-side only.
+    DIFY_ENABLED: bool = False
+    DIFY_BASE_URL: Optional[str] = None  # Origin only, e.g. https://api.dify.ai
+    DIFY_API_KEY: Optional[str] = None
+    DIFY_TIMEOUT_SECONDS: int = 45
+    DIFY_OUTPUT_KEY: str = "result_json"
 
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_MODEL: str = "gpt-4o-mini"
@@ -96,8 +107,14 @@ class Settings(BaseSettings):
             )
         if self.WALLET_DEVICE_CLOCK_SKEW_SECONDS < 30 or self.WALLET_DEVICE_CLOCK_SKEW_SECONDS > 1800:
             raise ValueError("WALLET_DEVICE_CLOCK_SKEW_SECONDS must be between 30 and 1800.")
+        if self.AGENT_RUNTIME not in {"n8n", "dify", "none"}:
+            raise ValueError("AGENT_RUNTIME must be 'n8n', 'dify', or 'none'.")
         if not 2 <= self.N8N_TIMEOUT_SECONDS <= 60:
             raise ValueError("N8N_TIMEOUT_SECONDS must be between 2 and 60.")
+        if not 5 <= self.DIFY_TIMEOUT_SECONDS <= 180:
+            raise ValueError("DIFY_TIMEOUT_SECONDS must be between 5 and 180.")
+        if not self.DIFY_OUTPUT_KEY or len(self.DIFY_OUTPUT_KEY) > 80:
+            raise ValueError("DIFY_OUTPUT_KEY must be a non-empty name of at most 80 characters.")
         allowed_header_chars = "!#$%&'*+-.^_`|~"
         if (
             not self.N8N_WEBHOOK_AUTH_HEADER
@@ -123,6 +140,31 @@ class Settings(BaseSettings):
                 raise ValueError("N8N_BASE_URL must be a plain HTTP(S) origin without credentials, path, query or fragment.")
             if self.ENVIRONMENT.lower() == "production" and n8n_url.scheme != "https":
                 raise ValueError("N8N_BASE_URL must use HTTPS in production.")
+
+        if self.DIFY_ENABLED:
+            if not self.DIFY_BASE_URL or not self.DIFY_API_KEY:
+                raise ValueError("DIFY_BASE_URL and DIFY_API_KEY are required when DIFY_ENABLED is true.")
+            if len(self.DIFY_API_KEY) < 16:
+                raise ValueError("DIFY_API_KEY appears too short.")
+            dify_url = urlsplit(self.DIFY_BASE_URL)
+            if (
+                dify_url.scheme not in {"http", "https"}
+                or not dify_url.hostname
+                or dify_url.username
+                or dify_url.password
+                or dify_url.query
+                or dify_url.fragment
+                or dify_url.path not in {"", "/"}
+            ):
+                raise ValueError("DIFY_BASE_URL must be a plain HTTP(S) origin without credentials, path, query or fragment.")
+            if self.ENVIRONMENT.lower() == "production" and dify_url.scheme != "https":
+                raise ValueError("DIFY_BASE_URL must use HTTPS in production.")
+
+        if self.AGENT_RUNTIME == "dify" and not self.DIFY_ENABLED:
+            raise ValueError("Set DIFY_ENABLED=true before selecting AGENT_RUNTIME=dify.")
+        if self.AGENT_RUNTIME == "n8n" and not self.N8N_ENABLED:
+            # Retain n8n as a backwards-compatible default but fail closed at invocation time.
+            pass
 
         if self.ENVIRONMENT.lower() == "production":
             insecure = {

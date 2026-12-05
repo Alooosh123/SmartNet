@@ -1,4 +1,4 @@
-"""Admin-only dispatcher for the allow-listed SmartNet n8n advisory agents."""
+"""Admin-only dispatcher for the allow-listed SmartNet AI-agent providers."""
 from __future__ import annotations
 
 import json
@@ -17,6 +17,10 @@ from services.n8n_agent_client import (
     AGENT_WEBHOOK_PATHS,
     BLOCKED_TASKS,
     TASK_TO_AGENT,
+)
+from services.agent_runtime import (
+    DifyAgentTransportError,
+    DifyIntegrationDisabled,
     N8nAgentTransportError,
     N8nIntegrationDisabled,
     invoke_agent,
@@ -104,28 +108,51 @@ def _audit(
     ))
 
 
-def _map_n8n_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, N8nIntegrationDisabled):
+def _map_agent_runtime_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, (N8nIntegrationDisabled, DifyIntegrationDisabled)):
         return HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="تكامل وكلاء n8n غير مفعّل أو أن إعدادات الاتصال غير مكتملة.",
+            detail="محرك وكلاء SmartNet غير مفعّل أو أن إعدادات الاتصال غير مكتملة.",
         )
+    if isinstance(exc, DifyAgentTransportError):
+        if exc.status_code == 429:
+            headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+            return HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="وصل محرك Dify أو مزود النموذج إلى حد الطلبات. أعد المحاولة لاحقاً.",
+                headers=headers,
+            )
+        if exc.status_code in {401, 403}:
+            return HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="رفض Dify مفتاح التطبيق أو صلاحية الوصول. راجع إعدادات Dify server-side.",
+            )
     return HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
-        detail="تعذر الوصول إلى وكيل SmartNet في n8n أو استلام استجابة صالحة.",
+        detail="تعذر الوصول إلى محرك وكلاء SmartNet أو استلام استجابة صالحة.",
     )
 
 
 @router.get("/agents")
 async def list_automation_agents(_admin=Depends(get_current_admin)):
-    """Return the static allow-list and whether the optional n8n bridge is configured."""
+    """Return the static allow-list and selected AI-agent provider status."""
+    provider = settings.AGENT_RUNTIME
+    enabled = (
+        settings.N8N_ENABLED if provider == "n8n"
+        else settings.DIFY_ENABLED if provider == "dify"
+        else False
+    )
     return {
-        "enabled": settings.N8N_ENABLED,
+        "enabled": enabled,
+        "provider": provider,
         "agents": [
             {
                 "id": agent_id,
                 "name": AGENT_NAMES[agent_id],
-                "webhook_path": f"/webhook/{AGENT_WEBHOOK_PATHS[agent_id]}",
+                "webhook_path": (
+                    f"/webhook/{AGENT_WEBHOOK_PATHS[agent_id]}"
+                    if provider == "n8n" else None
+                ),
                 "execution_mode": "read_only_advisory",
             }
             for agent_id in sorted(AGENT_WEBHOOK_PATHS)
@@ -152,11 +179,11 @@ async def invoke_specific_agent(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except (N8nIntegrationDisabled, N8nAgentTransportError) as exc:
-        _audit(db, admin.username, request.request_id, "n8n_agent_invocation_failed", agent_id=agent_id, status_value="failed")
+        _audit(db, admin.username, request.request_id, "automation_agent_invocation_failed", agent_id=agent_id, status_value="failed")
         await db.commit()
-        raise _map_n8n_error(exc) from exc
+        raise _map_agent_runtime_error(exc) from exc
 
-    _audit(db, admin.username, request.request_id, "n8n_agent_invocation", agent_id=agent_id)
+    _audit(db, admin.username, request.request_id, "automation_agent_invocation", agent_id=agent_id)
     await db.commit()
     return {
         "request_id": request.request_id,
@@ -174,6 +201,51 @@ async def dispatch_agent_task(
     db: AsyncSession = Depends(database.get_db),
 ):
     """Ask supervisor 00 to classify a task, then invoke only its fixed allow-listed child."""
+    # Keep unsupported and high-impact tasks out of every LLM provider.
+    # Human approval and operational actions remain deterministic backend concerns.
+    if request.task in BLOCKED_TASKS:
+        supervisor = {
+            "status": "human_approval_required",
+            "task": request.task,
+            "execution_performed": False,
+            "approval_required": True,
+            "note": "This task requires a separate human approval flow.",
+        }
+        _audit(
+            db,
+            admin.username,
+            request.request_id,
+            "automation_supervisor_gate",
+            status_value="human_approval_required",
+        )
+        await db.commit()
+        return {
+            "request_id": request.request_id,
+            "supervisor": supervisor,
+            "agent_invoked": False,
+            "execution_authority": "read_only_advisory",
+        }
+
+    if request.task not in TASK_TO_AGENT:
+        _audit(
+            db,
+            admin.username,
+            request.request_id,
+            "automation_supervisor_gate",
+            status_value="unsupported_task",
+        )
+        await db.commit()
+        return {
+            "request_id": request.request_id,
+            "supervisor": {
+                "status": "unsupported_task",
+                "task": request.task,
+                "allowed_tasks": sorted(TASK_TO_AGENT),
+            },
+            "agent_invoked": False,
+            "execution_authority": "read_only_advisory",
+        }
+
     try:
         supervisor = await invoke_agent("00", {
             "task": request.task,
@@ -182,7 +254,7 @@ async def dispatch_agent_task(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except (N8nIntegrationDisabled, N8nAgentTransportError) as exc:
-        _audit(db, admin.username, request.request_id, "n8n_supervisor_failed", status_value="failed")
+        _audit(db, admin.username, request.request_id, "automation_supervisor_failed", status_value="failed")
         await db.commit()
         raise _map_n8n_error(exc) from exc
 
@@ -192,7 +264,7 @@ async def dispatch_agent_task(
             db,
             admin.username,
             request.request_id,
-            "n8n_supervisor_gate",
+            "automation_supervisor_gate",
             status_value=str(supervisor_status or "invalid_response"),
         )
         await db.commit()
@@ -218,7 +290,7 @@ async def dispatch_agent_task(
             db,
             admin.username,
             request.request_id,
-            "n8n_supervisor_route_rejected",
+            "automation_supervisor_route_rejected",
             status_value="route_mismatch",
         )
         await db.commit()
@@ -241,7 +313,7 @@ async def dispatch_agent_task(
             db,
             admin.username,
             request.request_id,
-            "n8n_child_agent_failed",
+            "automation_child_agent_failed",
             agent_id=expected_agent_id,
             status_value="failed",
         )
@@ -252,7 +324,7 @@ async def dispatch_agent_task(
         db,
         admin.username,
         request.request_id,
-        "n8n_supervised_agent_dispatch",
+        "automation_supervised_agent_dispatch",
         agent_id=expected_agent_id,
     )
     await db.commit()
