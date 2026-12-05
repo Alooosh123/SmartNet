@@ -178,7 +178,7 @@ async def invoke_specific_agent(
         result = await invoke_agent(agent_id, body)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except (N8nIntegrationDisabled, N8nAgentTransportError) as exc:
+    except (N8nIntegrationDisabled, N8nAgentTransportError, DifyIntegrationDisabled, DifyAgentTransportError) as exc:
         _audit(db, admin.username, request.request_id, "automation_agent_invocation_failed", agent_id=agent_id, status_value="failed")
         await db.commit()
         raise _map_agent_runtime_error(exc) from exc
@@ -253,10 +253,10 @@ async def dispatch_agent_task(
         })
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except (N8nIntegrationDisabled, N8nAgentTransportError) as exc:
+    except (N8nIntegrationDisabled, N8nAgentTransportError, DifyIntegrationDisabled, DifyAgentTransportError) as exc:
         _audit(db, admin.username, request.request_id, "automation_supervisor_failed", status_value="failed")
         await db.commit()
-        raise _map_n8n_error(exc) from exc
+        raise _map_agent_runtime_error(exc) from exc
 
     supervisor_status = supervisor.get("status")
     if supervisor_status != "dispatch_ready":
@@ -308,7 +308,7 @@ async def dispatch_agent_task(
         result = await invoke_agent(expected_agent_id, child_payload)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except (N8nIntegrationDisabled, N8nAgentTransportError) as exc:
+    except (N8nIntegrationDisabled, N8nAgentTransportError, DifyIntegrationDisabled, DifyAgentTransportError) as exc:
         _audit(
             db,
             admin.username,
@@ -318,7 +318,7 @@ async def dispatch_agent_task(
             status_value="failed",
         )
         await db.commit()
-        raise _map_n8n_error(exc) from exc
+        raise _map_agent_runtime_error(exc) from exc
 
     _audit(
         db,

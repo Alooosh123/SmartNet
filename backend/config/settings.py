@@ -202,6 +202,9 @@ class Settings(BaseSettings):
         if self.ENVIRONMENT.lower() == "production":
             if self.MCP_ENABLED and any(not origin.startswith("https://") for origin in self.MCP_ALLOWED_ORIGINS):
                 raise ValueError("MCP_ALLOWED_ORIGINS must contain only HTTPS origins in production.")
+            local_mcp_hosts = {"localhost", "localhost:*", "127.0.0.1", "127.0.0.1:*", "[::1]", "[::1]:*"}
+            if self.MCP_ENABLED and all(host.lower() in local_mcp_hosts for host in self.MCP_ALLOWED_HOSTS):
+                raise ValueError("MCP_ALLOWED_HOSTS must include the real public SmartNet API hostname in production.")
             insecure = {
                 "SECRET_KEY": self.SECRET_KEY,
                 "PAYMENT_WEBHOOK_SECRET": self.PAYMENT_WEBHOOK_SECRET,
