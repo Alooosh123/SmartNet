@@ -9,7 +9,7 @@
         -Server
     }
 
-    @backend path /auth/* /api/* /mikrotik/* /cards/* /client/* /uploads/* /static/*
+    @backend path /auth/* /api/* /mikrotik/* /cards/* /client/* /uploads/* /static/* /mcp /mcp/*
     reverse_proxy @backend 127.0.0.1:8000
 
     root * {$SMARTNET_WEB_ROOT}

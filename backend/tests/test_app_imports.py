@@ -23,3 +23,5 @@ def test_fastapi_application_imports_and_exposes_core_routes():
     assert "/api/v1/automation/agents" in paths
     assert "/api/v1/automation/agents/{agent_id}/invoke" in paths
     assert "/api/v1/automation/dispatch" in paths
+    from services.mcp_server import mcp_server
+    assert mcp_server is not None
