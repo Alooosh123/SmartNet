@@ -331,3 +331,25 @@ async def test_network_and_health_agents_receive_only_allowlisted_aggregate_data
     assert "never-send-this" not in str(seen)
     assert "192.0.2.100" not in str(seen)
 
+
+
+@pytest.mark.asyncio
+async def test_unsupported_task_is_rejected_before_any_agent_provider_call(monkeypatch):
+    calls = []
+
+    async def fake_invoke(agent_id, payload):
+        calls.append((agent_id, payload))
+        return {"status": "unexpected"}
+
+    monkeypatch.setattr(automation, "invoke_agent", fake_invoke)
+    db = FakeDatabase()
+    result = await automation.dispatch_agent_task(
+        AgentDispatchRequest(task="unknown_task", payload={}),
+        SimpleNamespace(username="owner"),
+        db,
+    )
+
+    assert calls == []
+    assert result["agent_invoked"] is False
+    assert result["supervisor"]["status"] == "unsupported_task"
+    assert db.commits == 1
