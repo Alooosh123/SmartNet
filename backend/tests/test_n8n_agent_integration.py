@@ -157,8 +157,10 @@ async def test_supervisor_blocked_result_never_invokes_child(monkeypatch):
         db,
     )
 
-    assert calls == ["00"]
+    # High-impact tasks are stopped by FastAPI before any LLM provider is called.
+    assert calls == []
     assert result["agent_invoked"] is False
+    assert result["supervisor"]["status"] == "human_approval_required"
     assert db.commits == 1
 
 
