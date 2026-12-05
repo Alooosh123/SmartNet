@@ -18,9 +18,9 @@ def test_sensitive_network_and_card_mutations_have_rate_limits():
     assert _rate_limit_policy("GET", "/auth/login") is None
 
 
-def test_n8n_automation_invocations_have_rate_limits():
-    assert _rate_limit_policy("POST", "/api/v1/automation/dispatch") == ("n8n-agent-dispatch", 5, 60)
-    assert _rate_limit_policy("POST", "/api/v1/automation/agents/01/invoke") == ("n8n-agent-direct-invoke", 5, 60)
+def test_agent_automation_invocations_have_provider_neutral_rate_limits():
+    assert _rate_limit_policy("POST", "/api/v1/automation/dispatch") == ("agent-dispatch", 5, 60)
+    assert _rate_limit_policy("POST", "/api/v1/automation/agents/01/invoke") == ("agent-direct-invoke", 5, 60)
     assert _rate_limit_policy("GET", "/api/v1/automation/dispatch") is None
 
 
