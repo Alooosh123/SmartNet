@@ -10,9 +10,13 @@
     }
 
     @backend path /auth/* /api/* /mikrotik/* /cards/* /client/* /uploads/* /static/* /mcp /mcp/*
-    reverse_proxy @backend 127.0.0.1:8000
+    handle @backend {
+        reverse_proxy 127.0.0.1:8000
+    }
 
-    root * {$SMARTNET_WEB_ROOT}
-    try_files {path} /index.html
-    file_server
+    handle {
+        root * {$SMARTNET_WEB_ROOT}
+        try_files {path} /index.html
+        file_server
+    }
 }
