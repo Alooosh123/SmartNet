@@ -96,7 +96,7 @@ The initial Alembic baseline is intended for a new MariaDB database. Back up exi
 
 ~~~powershell
 Set-Location C:\SmartNet\frontend
-npm install
+npm ci
 npm audit --audit-level=moderate
 npm run build
 ~~~
@@ -157,7 +157,15 @@ Configure two separate RouterOS API accounts:
 
 Set MIKROTIK_READONLY_HOST only when the read-only account is exposed on a different management endpoint; otherwise it uses MIKROTIK_HOST. Both accounts must have distinct high-entropy passwords and be reachable only over VPN/private management network. Configure a certificate on RouterOS API-SSL with a SAN matching the exact MIKROTIK_HOST hostname/IP. SmartNet verifies the certificate and hostname; if the device uses a private CA, set MIKROTIK_TLS_CA_FILE to a protected PEM CA bundle readable by the backend service account. Do not disable TLS verification to bypass an invalid or mismatched certificate.
 
-Before the HTTP acceptance checks, run the direct, read-only client probe from the backend directory:\n\n~~~bash\npython scripts/mikrotik_readonly_acceptance.py\n~~~\n\nIt refuses demo mode, connects only with API-SSL and prints aggregate router metadata/session count without subscriber identities. A successful probe is required before continuing.\n\nFirst HTTP acceptance checks should be read-only:
+Before the HTTP acceptance checks, run the direct, read-only client probe from the backend directory:
+
+~~~bash
+python scripts/mikrotik_readonly_acceptance.py
+~~~
+
+It refuses demo mode, connects only with API-SSL and prints aggregate router metadata/session count without subscriber identities. A successful probe is required before continuing.
+
+First HTTP acceptance checks should be read-only:
 1. GET /api/health/ready
 2. GET /mikrotik/status
 3. Admin-only GET /mikrotik/users

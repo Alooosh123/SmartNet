@@ -12,6 +12,7 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:5173",
     browserName: "chromium",
+    launchOptions: { executablePath: process.env.SMARTNET_CHROMIUM_PATH || undefined },
     headless: true,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
@@ -21,7 +22,7 @@ export default defineConfig({
       command: "python -c \"from pathlib import Path; Path('playwright.db').unlink(missing_ok=True)\" && python -m uvicorn app:app --host 127.0.0.1 --port 8000",
       cwd: "../backend",
       url: "http://127.0.0.1:8000/api/health/ready",
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         ENVIRONMENT: "development",
@@ -40,7 +41,7 @@ export default defineConfig({
     {
       command: "npm run dev -- --host 127.0.0.1",
       url: "http://127.0.0.1:5173",
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: { VITE_API_BASE_URL: "http://127.0.0.1:8000" },
     },

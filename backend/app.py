@@ -286,7 +286,7 @@ def read_root():
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "app": "SmartNet", "version": "1.1.0"}
+    return {"status": "ok", "app": "SmartNet", "version": app.version}
 
 
 @app.get("/api/health/ready")
