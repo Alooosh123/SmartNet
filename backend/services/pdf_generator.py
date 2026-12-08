@@ -58,28 +58,52 @@ def _profile_label(profile: str, duration_hours: int = 0) -> str:
 
 
 def _load_card_image(img_val: str):
-    """Safely load user-provided custom card logo/image."""
-    if not img_val:
+    """Decode bounded image data or a previously uploaded card artwork file."""
+    import base64
+    import re
+    from pathlib import Path
+
+    max_bytes = 5 * 1024 * 1024
+    max_pixels = 12_000_000
+    if not img_val or not isinstance(img_val, str):
         return None
     try:
-        import base64
-        from pathlib import Path
-        if img_val.startswith("data:image"):
-            parts = img_val.split(",", 1)
-            if len(parts) == 2:
-                raw = base64.b64decode(parts[1])
-                return PILImage.open(io.BytesIO(raw))
-        p = Path(img_val)
-        if p.exists() and p.is_file():
-            return PILImage.open(p)
-        if img_val.startswith("/uploads/"):
-            alt = Path(__file__).resolve().parent.parent / img_val.lstrip("/")
-            if alt.exists() and alt.is_file():
-                return PILImage.open(alt)
-    except Exception:
+        if img_val.startswith("data:"):
+            header, separator, payload = img_val.partition(",")
+            if not separator or header not in {
+                "data:image/png;base64", "data:image/jpeg;base64",
+                "data:image/jpg;base64", "data:image/webp;base64",
+            }:
+                return None
+            if len(payload) > 4 * ((max_bytes + 2) // 3):
+                return None
+            raw = base64.b64decode(payload, validate=True)
+        else:
+            match = re.fullmatch(
+                r"/uploads/cards/(card_[0-9a-f]{32}\.(?:jpg|png|webp))",
+                img_val,
+            )
+            if not match:
+                return None
+            root = (Path(__file__).resolve().parent.parent / "uploads" / "cards").resolve()
+            candidate = root / match.group(1)
+            if candidate.is_symlink() or candidate.resolve().parent != root:
+                return None
+            if not candidate.is_file() or candidate.stat().st_size > max_bytes:
+                return None
+            with candidate.open("rb") as source:
+                raw = source.read(max_bytes + 1)
+        if not raw or len(raw) > max_bytes:
+            return None
+        with PILImage.open(io.BytesIO(raw)) as image:
+            if image.format not in {"PNG", "JPEG", "WEBP"}:
+                return None
+            if image.width * image.height > max_pixels:
+                return None
+            image.load()
+            return image.convert("RGBA")
+    except (OSError, ValueError, PILImage.DecompressionBombError):
         return None
-    return None
-
 
 
 def _make_qr_image(data: str, size_px: int = 120) -> PILImage.Image:
