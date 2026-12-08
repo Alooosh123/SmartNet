@@ -4,6 +4,8 @@
 
 SmartNet نظام عربي لإدارة اشتراكات Hotspot على MikroTik، إصدار الكروت وملفات PDF، مراجعة الدفعات، وإدارة الشبكة بمساعدة وكلاء ذكاء اصطناعي للقراءة فقط.
 
+[الدليل الكامل بالعربية](docs/GUIDE_AR.md) · [سجل الاختبارات الميدانية](docs/FIELD_ACCEPTANCE_AR.md)
+
 ## المكونات
 - Backend: Python 3.11+ وFastAPI وSQLAlchemy async.
 - Frontend: React وVite، واجهة عربية RTL.
@@ -33,7 +35,7 @@ uvicorn app:app --reload --host 127.0.0.1 --port 8000
 ~~~powershell
 cd frontend
 Copy-Item .env.example .env.local
-npm install
+npm ci
 npm run dev
 ~~~
 
@@ -67,7 +69,16 @@ npm run test:e2e
 
 **مهم:** إذا كانت لديك قاعدة PostgreSQL قديمة تحتوي بيانات حقيقية، فلا تغيّر DATABASE_URL مباشرة. يجب تصدير البيانات وتحويلها والتحقق من العلاقات والملفات في نسخة MariaDB تجريبية أولاً. دليل النشر يوضح أن هذا الانتقال ليس تلقائياً.
 
-## قبول اتصال MikroTik الحقيقي (قراءة فقط أولاً)\nبعد إعداد شهادة API-SSL على RouterOS بحيث يطابق SAN اسم المضيف في MIKROTIK_HOST، وإعداد حساب المراقبة المنفصل، شغّل من مجلد backend:\n\n~~~powershell\npython scripts/mikrotik_readonly_acceptance.py\n~~~\n\nيستخدم الفحص API-SSL ويتحقق من سلسلة الشهادة واسم المضيف، ويعرض بيانات مجمعة وعدد الجلسات فقط دون أسماء أو عناوين المشتركين، ولا ينفذ أي تعديل. عند استخدام CA خاص، عيّن MIKROTIK_TLS_CA_FILE إلى ملف PEM موثوق. لا تستخدم API غير المشفر على المنفذ 8728 في الإنتاج.\n\n## الدفع اليدوي التشغيلي
+## قبول اتصال MikroTik الحقيقي (قراءة فقط أولاً)
+بعد إعداد شهادة API-SSL على RouterOS بحيث يطابق SAN اسم المضيف في MIKROTIK_HOST، وإعداد حساب المراقبة المنفصل، شغّل من مجلد backend:
+
+~~~powershell
+python scripts/mikrotik_readonly_acceptance.py
+~~~
+
+يستخدم الفحص API-SSL ويتحقق من سلسلة الشهادة واسم المضيف، ويعرض بيانات مجمعة وعدد الجلسات فقط دون أسماء أو عناوين المشتركين، ولا ينفذ أي تعديل. عند استخدام CA خاص، عيّن MIKROTIK_TLS_CA_FILE إلى ملف PEM موثوق. لا تستخدم API غير المشفر على المنفذ 8728 في الإنتاج.
+
+## الدفع اليدوي التشغيلي
 
 الوضع المعتمد ما لم يتم توصيل مزود موثق هو PAYMENT_PROVIDER_MODE=manual:
 1. ينشئ العميل طلب الاشتراك ويرفع الإيصال الاختياري.

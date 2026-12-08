@@ -99,3 +99,18 @@ def test_admin_session_listing_uses_readonly_router_account(monkeypatch):
 
     result = mikrotik.get_active_users(current_admin=SimpleNamespace(username="admin"))
     assert result == [{"user": "test-user"}]
+
+
+def test_card_namespace_exhaustion_fails_before_writes(monkeypatch):
+    from services.mikrotik_service import MikroTikService, settings
+
+    service = MikroTikService()
+    pool = Mock()
+    users = pool.get_api.return_value.get_resource.return_value
+    users.get.return_value = [{"name": f"{i:04d}"} for i in range(9999)]
+    monkeypatch.setattr(settings, "MIKROTIK_DEMO_MODE", False)
+    monkeypatch.setattr(service, "_get_api", lambda: pool)
+    with pytest.raises(ValueError, match="Insufficient"):
+        service.generate_cards(2, "hour", 4)
+    users.add.assert_not_called()
+    pool.disconnect.assert_called_once()

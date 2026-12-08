@@ -37,3 +37,7 @@ frontend/.vite/
 .idea/
 .DS_Store
 Thumbs.db
+
+/backups/
+/frontend/test-results/
+/frontend/playwright-report/

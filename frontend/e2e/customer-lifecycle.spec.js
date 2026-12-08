@@ -87,3 +87,12 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
 
   await adminContext.close();
 });
+
+test("mobile registration fits a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "إنشاء اشتراك عميل جديد" }).click();
+  await expect(page.getByLabel("الباقة")).toBeVisible();
+  await expect(page.getByRole("button", { name: "إنشاء طلب الاشتراك" })).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});

@@ -11,7 +11,7 @@ from PIL import Image
 
 from api.dependencies import get_current_cards_user
 from database import models, schemas, database
-from services.mikrotik_service import mikrotik_service
+from services.mikrotik_service import CardCapacityError, mikrotik_service
 from services.pdf_service import pdf_service
 
 router = APIRouter(prefix="/cards", tags=["cards"])
@@ -128,6 +128,9 @@ async def generate_cards(
         await db.commit()
         await db.refresh(batch)
         return batch
+    except CardCapacityError as exc:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="الأرقام المتاحة لا تكفي للدفعة. زد طول اسم المستخدم.") from exc
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail=str(e))

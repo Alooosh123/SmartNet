@@ -4,7 +4,7 @@
 1. Copy root .env.example to backend/.env.
 2. Keep ENVIRONMENT=development, PAYMENT_DEMO_MODE=true and MIKROTIK_DEMO_MODE=true only for isolated development.
 3. From backend: create Python 3.11 venv, install requirements-dev.txt and run uvicorn app:app --reload --host 127.0.0.1 --port 8000.
-4. From frontend: copy .env.example to .env.local, run npm install and npm run dev.
+4. From frontend: copy .env.example to .env.local, run npm ci and npm run dev.
 5. Open http://127.0.0.1:5173. The first development administrator is created from DASHBOARD_USERNAME and DASHBOARD_PASSWORD. Change it after first login.
 6. Optional Telegram bot: python -m bot.main_bot, with a real bot token and numeric admin IDs.
 
@@ -37,7 +37,7 @@ Follow deploy/README.md for the full installation guide.
 1. Install MariaDB and create database, application, migration and backup accounts.
 2. Create protected backend/.env; URL-encode reserved characters inside SQLAlchemy URLs.
 3. Create the Python environment and install backend/requirements.txt.
-4. Build frontend with npm install, npm audit --audit-level=moderate and npm run build.
+4. Build frontend with npm ci, npm audit --audit-level=moderate and npm run build.
 5. Run alembic upgrade head explicitly before starting the backend.
 6. Configure Caddy with the public domain and frontend/dist; validate HTTPS.
 7. Install and start the backend service using systemd or WinSW.
@@ -55,7 +55,16 @@ Until official provider API docs and sandbox/live credentials are supplied, use 
 6. Use the financial report and normalized CSV upload to identify matched, mismatched, external-only and internal-only records. CSV reconciliation is read-only and does not activate accounts.
 Receipt images alone never count as payment. A real gateway needs a provider-specific adapter validating signatures, event IDs, settlement, registration reference, amount and currency.
 
-## Live MikroTik read-only acceptance\nFrom the backend directory, after configuring the real read-only account and trusted RouterOS certificate, run:\n\n~~~bash\npython scripts/mikrotik_readonly_acceptance.py\n~~~\n\nThe command refuses demo mode, uses API-SSL with certificate and hostname verification, prints only router aggregates and active-session count, and performs no mutations. Compare board/version, CPU, free memory and session count with Winbox. Only then use a spare HotSpot profile/account for card-creation and disconnect acceptance. Test reboot separately during a maintenance window.\n\n## Network operations and agents
+## Live MikroTik read-only acceptance
+From the backend directory, after configuring the real read-only account and trusted RouterOS certificate, run:
+
+~~~bash
+python scripts/mikrotik_readonly_acceptance.py
+~~~
+
+The command refuses demo mode, uses API-SSL with certificate and hostname verification, prints only router aggregates and active-session count, and performs no mutations. Compare board/version, CPU, free memory and session count with Winbox. Only then use a spare HotSpot profile/account for card-creation and disconnect acceptance. Test reboot separately during a maintenance window.
+
+## Network operations and agents
 - Network Observer reads RouterOS resources and active sessions only; it stores aggregate metrics and does not write to RouterOS.
 - Diagnostic agent uses observations and a curated MikroTik reference file; optional OpenAI adds natural-language summarization, with no RouterOS action tools.
 - Annual/semi-annual customers can request permitted operations; network-changing customer actions require administrator review before execution.
