@@ -1,0 +1,174 @@
+/*
+ * «أساس الفاخر»: the solid, high-contrast layer of the Asaas identity (opt-in: import styles/luxe.css after index.css).
+ * Solid surfaces on a warm sand canvas, an ink scale that reads (every text step ≥ 4.5:1 on canvas, surface and
+ * surface-2, in both themes), a restrained gold, static elevation and calm motion.
+ *
+ * - The old kit tokens (tokens.css) keep working. Only the text scale and the light accent point here now, because
+ *   the new values read better and break nothing: --text/--text-2/--text-3 → --ink-1/2/3, --accent (light) →
+ *   --gold-deep. Everything else (glass, --bg, --hairline, --paid…) is unchanged, so glass pages keep working.
+ * - The ink scale is --ink-1…--ink-4. There is deliberately no bare --ink, so a site's own `var(--ink, …)` keeps its fallback.
+ * - `.theme-light` / `.theme-dark` force one theme on a subtree (reference pages, previews), whatever the root says.
+ */
+
+/* ───────── theme-independent: type, space, radii, motion ───────── */
+:root {
+  /* type scale: 12.5 · 14 · 15 · 17 · 20 · 24 · 32 · 44. Nothing under 12 px. */
+  --fs-caption: 12.5px; /* meta, hints, table heads */
+  --fs-ui: 14px; /* buttons, tabs, labels, secondary text */
+  --fs-body: 15px; /* reading text */
+  --fs-lead: 17px; /* lead paragraph, card titles */
+  --fs-h3: 20px; /* section titles */
+  --fs-h2: 24px; /* page sections */
+  --fs-h1: 32px; /* page title */
+  --fs-display: 44px; /* hero titles only, Serif Display */
+  --lh-tight: 1.3;
+  --lh-heading: 1.45;
+  --lh-body: 1.7;
+
+  /* spacing grid of 4 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* radii are the kit's: --radius-sm 12 · --radius-md 16 · --radius-lg 22 · --radius-xl 30 · --radius-pill */
+
+  /* motion: 160–240 ms with a soft exit, a light spring for windows; all zero under reduced motion */
+  --dur-quick: 160ms; /* hover, press, colour */
+  --dur-base: 200ms; /* menus, tabs, small panels */
+  --dur-calm: 240ms; /* windows, sheets */
+  --dur-moment: 520ms; /* the seal, a one-off signature moment */
+  --dur-thread: 1600ms; /* one pass of the golden thread */
+  --dur-shimmer: 1800ms; /* one pass of the gold shimmer */
+  --ease-exit: cubic-bezier(0.22, 1, 0.36, 1); /* soft exit: most movement */
+  --ease-pop: cubic-bezier(0.32, 1.25, 0.6, 1); /* light spring: windows, the seal */
+  --ease-glide: cubic-bezier(0.65, 0, 0.35, 1); /* in-out: a thing that travels and stops */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-quick: 0ms;
+    --dur-base: 0ms;
+    --dur-calm: 0ms;
+    --dur-moment: 0ms;
+  }
+}
+
+/* ───────── light (default) ───────── */
+:root,
+.theme-light {
+  color-scheme: only light;
+
+  /* surfaces: solid, never translucent */
+  --canvas: #ebe3d3; /* warm sand: the floor of a page or a canvas */
+  --canvas-dot: rgba(34, 31, 31, 0.15);
+  --surface: #fffdf8; /* ivory: cards, panels, windows */
+  --surface-2: #f5efe3; /* wells, side columns, hover, quiet tiles */
+  --raised: #ffffff; /* menus, popovers, toasts: one step above a surface */
+  --veil: rgba(34, 28, 20, 0.36); /* behind a window */
+  --line: rgba(34, 31, 31, 0.12); /* the ink hairline */
+  --line-strong: rgba(34, 31, 31, 0.22);
+
+  /* ink */
+  --ink-1: #221f1f; /* titles and body text: 12.8:1 on canvas */
+  --ink-2: #5c554c; /* secondary text: 5.8:1 */
+  --ink-3: #6b6358; /* hints and meta: 4.6:1, the lightest text allowed */
+  --ink-4: #9a9183; /* never text: disabled marks, decorative icons, dashed rims */
+  --on-ink: #fbf7ef; /* text on an ink fill */
+
+  /* gold: restrained */
+  --gold: #b08a47; /* lines, rims, the thread, selection borders (not text) */
+  --gold-deep: #7d5a1e; /* gold text and icons on a surface: 4.9:1 on canvas */
+  --gold-soft: rgba(176, 138, 71, 0.18); /* selected fill, halos */
+  --gold-1: #9c7532; /* the primary button's matte gradient, top */
+  --gold-2: #7a561b; /* … and bottom */
+  --on-gold: #ffffff;
+  --gold-sheen: rgba(255, 246, 222, 0.55); /* the shimmer's light */
+
+  /* states: always with an icon and a word, never colour alone */
+  --ok: #1a6e43;
+  --ok-soft: rgba(28, 117, 72, 0.13);
+  --warn: #8a5706;
+  --warn-soft: rgba(214, 139, 20, 0.16);
+  --err: #ad3229;
+  --err-soft: rgba(176, 52, 44, 0.11);
+  --info: #2f5fa8;
+  --info-soft: rgba(47, 95, 168, 0.12);
+
+  /* the mark on a coloured tile (.cat-tile); the site sets each tile's colour in --cat */
+  --on-tile: #ffffff;
+
+  /* elevation: static shadows only, never animated */
+  --elev-1: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 1px 2px rgba(34, 31, 31, 0.07),
+    0 14px 28px -16px rgba(74, 54, 22, 0.42); /* cards and panels at rest */
+  --elev-2: 0 1px 2px rgba(34, 31, 31, 0.08), 0 20px 40px -20px rgba(60, 42, 14, 0.5); /* menus, popovers */
+  --elev-3: 0 30px 70px -34px rgba(40, 28, 10, 0.6); /* windows and sheets */
+
+  /* the old kit names that now read from this layer */
+  --text: var(--ink-1);
+  --text-2: var(--ink-2);
+  --text-3: var(--ink-3);
+  --accent: var(--gold-deep);
+}
+
+/* ───────── dark: «المجلس» ───────── */
+:root[data-theme='dark'],
+.theme-dark {
+  color-scheme: only dark;
+
+  --canvas: #0e0c0b;
+  --canvas-dot: rgba(246, 240, 229, 0.1);
+  --surface: #1e1a18;
+  --surface-2: #28231f;
+  --raised: #2a2522;
+  --veil: rgba(0, 0, 0, 0.6);
+  --line: rgba(246, 240, 229, 0.13);
+  --line-strong: rgba(246, 240, 229, 0.26);
+
+  --ink-1: #f6f0e5;
+  --ink-2: #c8bfb1;
+  --ink-3: #a39a8c;
+  --ink-4: #6f675d;
+  --on-ink: #1b1714;
+
+  --gold: #d8b36f;
+  --gold-deep: #ecd3a0;
+  --gold-soft: rgba(216, 179, 111, 0.17);
+  --gold-1: #dcb872;
+  --gold-2: #bf9549;
+  --on-gold: #1b1714;
+  --gold-sheen: rgba(255, 238, 200, 0.4);
+
+  --ok: #74d39d;
+  --ok-soft: rgba(116, 211, 157, 0.14);
+  --warn: #f0b65a;
+  --warn-soft: rgba(240, 182, 90, 0.14);
+  --err: #f4877b;
+  --err-soft: rgba(244, 135, 123, 0.13);
+  --info: #8db4f0;
+  --info-soft: rgba(141, 180, 240, 0.14);
+
+  --on-tile: #ffffff;
+
+  --elev-1: 0 1px 0 rgba(255, 244, 222, 0.06) inset, 0 1px 1px rgba(0, 0, 0, 0.4),
+    0 18px 34px -18px rgba(0, 0, 0, 0.9);
+  --elev-2: 0 1px 1px rgba(0, 0, 0, 0.45), 0 22px 44px -20px rgba(0, 0, 0, 0.92);
+  --elev-3: 0 30px 70px -34px rgba(0, 0, 0, 0.95);
+
+  --text: var(--ink-1);
+  --text-2: var(--ink-2);
+  --text-3: var(--ink-3);
+  --accent: var(--gold);
+}
+
+/* Tokens built from the theme tokens: declared on every theme scope so they resolve there. */
+:root,
+.theme-light,
+.theme-dark {
+  --gold-ring: 0 0 0 1.5px var(--gold), 0 0 0 5px var(--gold-soft); /* focus and selection */
+}

@@ -1,0 +1,493 @@
+/* ───────── Icon motion ─────────
+   Each symbol moves the way the thing it draws would move: the bell rings, the bag swings from its
+   handle, the printer feeds a sheet, the pin drops and lands, the check is drawn. The motion plays
+   once when its control is pressed (`data-icon-play`, set by lib/iconPress.ts), hovered with a
+   mouse, focused from the keyboard, or becomes the current choice (the active tab, a pressed chip).
+
+   Only transforms, opacity and stroke offsets move, so it stays fluid on any phone. Parts are
+   addressed by their order inside the icon (see ui/Icon.tsx): `--ic-m` moves every part, `--ic-m1`…`--ic-m4`
+   one part each. Origins are in the icon's 24×24 grid. With reduced motion, nothing moves.
+   `AnimatedIcon` plays the same motion on its own: when it comes into view, and every few seconds with `idle`. */
+
+/* AnimatedIcon's wrapper: sits like the icon it holds. */
+.icon-play { display: inline-flex; flex: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ic-t: 0.9s;
+    --ic-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  :is([data-icon-play], :focus-visible, .is-active, [aria-current='page'], [aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])
+    svg[data-icon]
+    > :nth-child(1) {
+    animation: var(--ic-m1, var(--ic-m, none));
+  }
+  :is([data-icon-play], :focus-visible, .is-active, [aria-current='page'], [aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])
+    svg[data-icon]
+    > :nth-child(2) {
+    animation: var(--ic-m2, var(--ic-m, none));
+  }
+  :is([data-icon-play], :focus-visible, .is-active, [aria-current='page'], [aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])
+    svg[data-icon]
+    > :nth-child(3) {
+    animation: var(--ic-m3, var(--ic-m, none));
+  }
+  :is([data-icon-play], :focus-visible, .is-active, [aria-current='page'], [aria-pressed='true'], [aria-checked='true'], [aria-selected='true'])
+    svg[data-icon]
+    > :nth-child(4) {
+    animation: var(--ic-m4, var(--ic-m, none));
+  }
+
+  /* ── Navigation ── */
+  svg[data-icon='home'] { --ic-m1: ic-lift var(--ic-t) var(--ic-ease); --ic-m2: ic-settle var(--ic-t) var(--ic-ease); }
+  svg[data-icon='home'] > :nth-child(2) { transform-origin: 12px 19.5px; }
+
+  svg[data-icon='bag'] { --ic-m: ic-swing var(--ic-t) var(--ic-ease); }
+  svg[data-icon='bag'] > * { transform-origin: 12px 3.5px; }
+
+  svg[data-icon='tag'] { --ic-m: ic-swing var(--ic-t) var(--ic-ease); }
+  svg[data-icon='tag'] > * { transform-origin: 8px 9px; }
+
+  svg[data-icon='user'] { --ic-m1: ic-nod var(--ic-t) var(--ic-ease); --ic-m2: ic-squash var(--ic-t) var(--ic-ease); }
+  svg[data-icon='user'] > :nth-child(2) { transform-origin: 12px 20.5px; }
+
+  svg[data-icon='users'] { --ic-m1: ic-nod var(--ic-t) var(--ic-ease); --ic-m3: ic-nudge var(--ic-t) var(--ic-ease); --ic-nx: 1.6px; }
+
+  svg[data-icon='layers'] { --ic-m1: ic-spread-up var(--ic-t) var(--ic-ease); --ic-m2: ic-spread-down var(--ic-t) var(--ic-ease); }
+
+  svg[data-icon='briefcase'] { --ic-m1: ic-squash var(--ic-t) var(--ic-ease); --ic-m2: ic-lift var(--ic-t) var(--ic-ease); --ic-m3: ic-squash var(--ic-t) var(--ic-ease); }
+  svg[data-icon='briefcase'] > * { transform-origin: 12px 20px; }
+
+  svg[data-icon='list'] { --ic-m: ic-nudge var(--ic-t) var(--ic-ease); --ic-nx: calc(2px * var(--dir-x)); }
+
+  svg[data-icon='chevronLeft'] { --ic-m: ic-nudge 0.7s var(--ic-ease); --ic-nx: -2.4px; }
+  svg[data-icon='chevronRight'] { --ic-m: ic-nudge 0.7s var(--ic-ease); --ic-nx: 2.4px; }
+
+  svg[data-icon='menu'], svg[data-icon='minus'] { --ic-m: ic-unfold 0.7s var(--ic-ease); }
+  svg[data-icon='menu'] > *, svg[data-icon='minus'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='logout'] { --ic-m2: ic-nudge var(--ic-t) var(--ic-ease); --ic-nx: -2.6px; }
+
+  svg[data-icon='dashboard'] > * { transform-box: fill-box; transform-origin: center; }
+  svg[data-icon='dashboard'] {
+    --ic-m1: ic-pop 0.7s var(--ic-ease);
+    --ic-m2: ic-pop 0.7s var(--ic-ease) 0.06s;
+    --ic-m3: ic-pop 0.7s var(--ic-ease) 0.12s;
+    --ic-m4: ic-pop 0.7s var(--ic-ease) 0.18s;
+  }
+
+  svg[data-icon='grid'] { --ic-m2: ic-pop 0.7s var(--ic-ease); }
+  svg[data-icon='grid'] > * { transform-origin: 12px 12px; }
+
+  /* ── Printing ── */
+  svg[data-icon='printer'] {
+    --ic-m1: ic-hum var(--ic-t) linear;
+    --ic-m2: ic-hum var(--ic-t) linear;
+    --ic-m3: ic-feed var(--ic-t) var(--ic-ease) 0.1s both;
+    --ic-m4: ic-blinklight var(--ic-t) linear;
+  }
+
+  svg[data-icon='upload'] { --ic-m1: ic-shoot var(--ic-t) var(--ic-ease); --ic-m2: ic-squash var(--ic-t) var(--ic-ease); }
+  svg[data-icon='upload'] > :nth-child(2) { transform-origin: 12px 20.5px; }
+
+  svg[data-icon='scan'] { --ic-m1: ic-frame var(--ic-t) var(--ic-ease); --ic-m2: ic-sweep var(--ic-t) var(--ic-ease); }
+  svg[data-icon='scan'] > :nth-child(1) { transform-origin: 12px 12px; }
+
+  svg[data-icon='file'] { --ic-m: ic-lift var(--ic-t) var(--ic-ease); }
+
+  svg[data-icon='copy'] { --ic-m1: ic-squash 0.7s var(--ic-ease); --ic-m2: ic-slide 0.7s var(--ic-ease); }
+  svg[data-icon='copy'] > :nth-child(1) { transform-origin: 14px 14px; }
+
+  svg[data-icon='flip'] {
+    --ic-m1: ic-flip var(--ic-t) var(--ic-ease);
+    --ic-m2: ic-flip var(--ic-t) var(--ic-ease);
+    --ic-m3: ic-nod var(--ic-t) var(--ic-ease);
+    --ic-m4: ic-nod var(--ic-t) var(--ic-ease);
+  }
+  svg[data-icon='flip'] > :nth-child(-n + 2) { transform-origin: 12px 9.75px; }
+
+  svg[data-icon='receipt'] { --ic-m1: ic-unroll var(--ic-t) var(--ic-ease); --ic-m2: ic-appear var(--ic-t) var(--ic-ease); }
+  svg[data-icon='receipt'] > :nth-child(1) { transform-origin: 12px 3px; }
+
+  svg[data-icon='ticket'] { --ic-m: ic-rock var(--ic-t) var(--ic-ease); }
+  svg[data-icon='ticket'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='arrowDown'] { --ic-m: ic-fall 0.7s var(--ic-ease); }
+  svg[data-icon='arrowUp'] { --ic-m: ic-up 0.7s var(--ic-ease); }
+
+  /* ── Magic and talk ── */
+  svg[data-icon='sparkle'] { --ic-m1: ic-twinkle var(--ic-t) var(--ic-ease); --ic-m2: ic-twinkle var(--ic-t) var(--ic-ease) 0.15s; }
+  svg[data-icon='sparkle'] > :nth-child(1) { transform-origin: 11px 10.5px; }
+  svg[data-icon='sparkle'] > :nth-child(2) { transform-origin: 18.5px 18.5px; }
+
+  svg[data-icon='wand'] { --ic-m1: ic-flick var(--ic-t) var(--ic-ease); --ic-m2: ic-flick var(--ic-t) var(--ic-ease); --ic-m3: ic-twinkle var(--ic-t) var(--ic-ease) 0.12s; }
+  svg[data-icon='wand'] > :nth-child(-n + 2) { transform-origin: 4px 20px; }
+  svg[data-icon='wand'] > :nth-child(3) { transform-origin: 17.5px 6px; }
+
+  svg[data-icon='send'] { --ic-m: ic-fly var(--ic-t) var(--ic-ease); }
+
+  svg[data-icon='chat'] { --ic-m1: ic-pop 0.7s var(--ic-ease); --ic-m2: ic-appear 0.7s var(--ic-ease); }
+  svg[data-icon='chat'] > :nth-child(1) { transform-origin: 5px 18px; }
+
+  svg[data-icon='whatsapp'] { --ic-m1: ic-pop 0.7s var(--ic-ease); --ic-m2: ic-ring var(--ic-t) var(--ic-ease); }
+  svg[data-icon='whatsapp'] > :nth-child(1) { transform-origin: 4px 20px; }
+  svg[data-icon='whatsapp'] > :nth-child(2) { transform-origin: 12.5px 11.5px; }
+
+  svg[data-icon='bell'] { --ic-m1: ic-ring var(--ic-t) var(--ic-ease); --ic-m2: ic-clapper var(--ic-t) var(--ic-ease); }
+  svg[data-icon='bell'] > :nth-child(1) { transform-origin: 12px 3px; }
+
+  svg[data-icon='phone'] { --ic-m: ic-ring var(--ic-t) var(--ic-ease); }
+  svg[data-icon='phone'] > * { transform-origin: 12px 12px; }
+
+  /* ── Places and movement ── */
+  svg[data-icon='pin'] { --ic-m: ic-drop var(--ic-t) var(--ic-ease); }
+  svg[data-icon='pin'] > * { transform-origin: 12px 21px; }
+
+  svg[data-icon='bike'] { --ic-m: ic-wheelie var(--ic-t) var(--ic-ease), ic-ride var(--ic-t) var(--ic-ease); }
+  svg[data-icon='bike'] > * { transform-origin: 6px 16.5px; }
+
+  svg[data-icon='navigation'] { --ic-m: ic-aim var(--ic-t) var(--ic-ease); }
+
+  svg[data-icon='map'] { --ic-m: ic-unfold var(--ic-t) var(--ic-ease); }
+  svg[data-icon='map'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='search'] { --ic-m: ic-look var(--ic-t) var(--ic-ease); }
+
+  /* ── State and time ── */
+  svg[data-icon='check'] { --ic-m: ic-draw 0.6s var(--ic-ease); --ic-len: 20; }
+
+  svg[data-icon='checkCircle'] { --ic-m1: ic-pop 0.7s var(--ic-ease); --ic-m2: ic-draw 0.6s var(--ic-ease) 0.1s both; --ic-len: 12; }
+  svg[data-icon='checkCircle'] > :nth-child(1) { transform-origin: 12px 12px; }
+
+  svg[data-icon='plus'], svg[data-icon='close'] { --ic-m: ic-turn 0.6s var(--ic-ease); --ic-turn: 90deg; }
+  svg[data-icon='plus'] > *, svg[data-icon='close'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='star'] { --ic-m: ic-starspin var(--ic-t) var(--ic-ease); }
+  svg[data-icon='star'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='clock'] { --ic-m2: ic-turn var(--ic-t) cubic-bezier(0.6, 0, 0.2, 1); --ic-turn: 360deg; }
+  svg[data-icon='clock'] > :nth-child(2) { transform-origin: 12px 12px; }
+
+  svg[data-icon='calendar'] { --ic-m1: ic-squash var(--ic-t) var(--ic-ease); --ic-m2: ic-nod var(--ic-t) var(--ic-ease); }
+  svg[data-icon='calendar'] > :nth-child(1) { transform-origin: 12px 21px; }
+
+  svg[data-icon='alert'] { --ic-m1: ic-pop 0.7s var(--ic-ease); --ic-m2: ic-shake 0.6s var(--ic-ease); }
+  svg[data-icon='alert'] > :nth-child(1) { transform-origin: 12px 12px; }
+
+  svg[data-icon='pause'] { --ic-m2: ic-squash 0.7s var(--ic-ease); }
+  svg[data-icon='pause'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='eye'] { --ic-m: ic-blink 0.7s var(--ic-ease); }
+  svg[data-icon='eye'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='eyeOff'] { --ic-m2: ic-draw 0.7s var(--ic-ease); --ic-len: 33; }
+
+  svg[data-icon='trend'] { --ic-m1: ic-draw var(--ic-t) var(--ic-ease); --ic-m2: ic-appear var(--ic-t) var(--ic-ease); --ic-len: 26; }
+
+  svg[data-icon='edit'] { --ic-m: ic-flick var(--ic-t) var(--ic-ease); }
+  svg[data-icon='edit'] > * { transform-origin: 4px 20px; }
+
+  svg[data-icon='trash'] { --ic-m: ic-rock 0.7s var(--ic-ease); }
+  svg[data-icon='trash'] > * { transform-origin: 12px 21px; }
+
+  /* ── Money ── */
+  svg[data-icon='wallet'] { --ic-m1: ic-squash 0.7s var(--ic-ease); --ic-m2: ic-pop 0.7s var(--ic-ease) 0.1s; }
+  svg[data-icon='wallet'] > :nth-child(1) { transform-origin: 12px 20px; }
+  svg[data-icon='wallet'] > :nth-child(2) { transform-origin: 16.5px 14.5px; }
+
+  svg[data-icon='vault'] { --ic-m2: ic-pop 0.7s var(--ic-ease); }
+  svg[data-icon='vault'] > :nth-child(2) { transform-origin: 12px 11.5px; }
+
+  svg[data-icon='collect'] { --ic-m2: ic-pop 0.7s var(--ic-ease); }
+  svg[data-icon='collect'] > :nth-child(2) { transform-origin: 12px 11px; }
+
+  /* ── Light ── */
+  svg[data-icon='sun'] { --ic-m1: ic-pop var(--ic-t) var(--ic-ease); --ic-m2: ic-turn var(--ic-t) var(--ic-ease); --ic-turn: 90deg; }
+  svg[data-icon='sun'] > * { transform-origin: 12px 12px; }
+
+  svg[data-icon='moon'] { --ic-m: ic-rock var(--ic-t) var(--ic-ease); }
+  svg[data-icon='moon'] > * { transform-origin: 12px 12px; }
+}
+
+/* Hover plays the same motion where there is a real pointer (on touch, the press does it). */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  :is(a, button:not(:disabled), label, [role='button'], [role='radio'], [role='tab']):hover svg[data-icon] > :nth-child(1) {
+    animation: var(--ic-m1, var(--ic-m, none));
+  }
+  :is(a, button:not(:disabled), label, [role='button'], [role='radio'], [role='tab']):hover svg[data-icon] > :nth-child(2) {
+    animation: var(--ic-m2, var(--ic-m, none));
+  }
+  :is(a, button:not(:disabled), label, [role='button'], [role='radio'], [role='tab']):hover svg[data-icon] > :nth-child(3) {
+    animation: var(--ic-m3, var(--ic-m, none));
+  }
+  :is(a, button:not(:disabled), label, [role='button'], [role='radio'], [role='tab']):hover svg[data-icon] > :nth-child(4) {
+    animation: var(--ic-m4, var(--ic-m, none));
+  }
+}
+
+/* ── The motions ── */
+
+/* Hangs from one point and settles: a bag from its handle, a tag from its hole. */
+@keyframes ic-swing {
+  0% { transform: rotate(0); }
+  18% { transform: rotate(-13deg); }
+  42% { transform: rotate(9deg); }
+  64% { transform: rotate(-5deg); }
+  82% { transform: rotate(2deg); }
+  100% { transform: rotate(0); }
+}
+
+/* A bell or a phone: quick at first, then calm. */
+@keyframes ic-ring {
+  0%, 100% { transform: rotate(0); }
+  10% { transform: rotate(16deg); }
+  22% { transform: rotate(-14deg); }
+  34% { transform: rotate(11deg); }
+  46% { transform: rotate(-8deg); }
+  58% { transform: rotate(5deg); }
+  70% { transform: rotate(-2deg); }
+}
+
+@keyframes ic-clapper {
+  0%, 100% { transform: translateX(0); }
+  14% { transform: translateX(-1.6px); }
+  26% { transform: translateX(1.6px); }
+  38% { transform: translateX(-1.2px); }
+  50% { transform: translateX(1px); }
+  62% { transform: translateX(-0.5px); }
+}
+
+@keyframes ic-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.2); }
+  65% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ic-lift {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(-2.4px); }
+  68% { transform: translateY(0.6px); }
+  100% { transform: translateY(0); }
+}
+
+/* The house takes the roof's weight. */
+@keyframes ic-settle {
+  0%, 30% { transform: scaleY(1); }
+  55% { transform: scaleY(0.93); }
+  80% { transform: scaleY(1.02); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes ic-nod {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-1.8px); }
+  60% { transform: translateY(0.5px); }
+}
+
+@keyframes ic-squash {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.06, 0.88); }
+  70% { transform: scale(0.98, 1.03); }
+}
+
+/* Toward where it points (--ic-nx). */
+@keyframes ic-nudge {
+  0% { transform: translateX(0); }
+  40% { transform: translateX(var(--ic-nx)); }
+  72% { transform: translateX(calc(var(--ic-nx) * -0.2)); }
+  100% { transform: translateX(0); }
+}
+
+/* A turn that ends where it started (the shape repeats every --ic-turn). */
+@keyframes ic-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(var(--ic-turn, 90deg)); }
+}
+
+/* A rating star: a fifth of a turn with a glint, which looks the same once it lands. */
+@keyframes ic-starspin {
+  0% { transform: rotate(0) scale(1); }
+  45% { transform: rotate(40deg) scale(1.25); }
+  100% { transform: rotate(72deg) scale(1); }
+}
+
+@keyframes ic-unfold {
+  0% { transform: scaleX(0.55); }
+  60% { transform: scaleX(1.06); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes ic-spread-up {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-2.6px); }
+  70% { transform: translateY(0.5px); }
+}
+
+@keyframes ic-spread-down {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(1.4px); }
+  70% { transform: translateY(-0.3px); }
+}
+
+/* The printer works and a sheet comes out. */
+@keyframes ic-hum {
+  0%, 100% { transform: translateY(0); }
+  12%, 32%, 52% { transform: translateY(0.45px); }
+  22%, 42% { transform: translateY(-0.45px); }
+}
+
+@keyframes ic-feed {
+  0% { transform: translateY(-4.5px); opacity: 0; }
+  25% { opacity: 1; }
+  70% { transform: translateY(0.8px); }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes ic-blinklight {
+  0%, 100% { opacity: 1; }
+  20%, 60% { opacity: 0.15; }
+  40% { opacity: 1; }
+}
+
+/* The arrow leaves upward and a new one rises into place. */
+@keyframes ic-shoot {
+  0% { transform: translateY(0); opacity: 1; }
+  38% { transform: translateY(-6px); opacity: 0; }
+  39% { transform: translateY(5px); opacity: 0; }
+  75% { transform: translateY(-0.8px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* The scanner's light passes over the page while its corners close in. */
+@keyframes ic-sweep {
+  0%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-5.5px); }
+  70% { transform: translateY(5.5px); }
+}
+
+@keyframes ic-frame {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(0.88); }
+}
+
+/* A receipt prints out, then its lines appear. */
+@keyframes ic-unroll {
+  0% { transform: scaleY(0.35); }
+  60% { transform: scaleY(1.06); }
+  100% { transform: scaleY(1); }
+}
+
+@keyframes ic-appear {
+  0%, 35% { opacity: 0; transform: translateY(-1.5px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* A sheet turns over. */
+@keyframes ic-flip {
+  0%, 100% { transform: scaleX(1); }
+  45% { transform: scaleX(0); }
+}
+
+@keyframes ic-slide {
+  0%, 100% { transform: translate(0, 0); }
+  40% { transform: translate(-2px, -2px); }
+}
+
+@keyframes ic-rock {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-12deg); }
+  60% { transform: rotate(7deg); }
+  82% { transform: rotate(-2deg); }
+}
+
+@keyframes ic-fall {
+  0% { transform: translateY(-4px); opacity: 0; }
+  55% { transform: translateY(0.8px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes ic-up {
+  0% { transform: translateY(4px); opacity: 0; }
+  55% { transform: translateY(-0.8px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* Stars and the wand's sparkles: dim, then a bright glint. */
+@keyframes ic-twinkle {
+  0% { transform: scale(1) rotate(0); }
+  30% { transform: scale(0.4) rotate(-40deg); opacity: 0.4; }
+  65% { transform: scale(1.25) rotate(12deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* The wand (or the pen) writes in the air. */
+@keyframes ic-flick {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-14deg); }
+  60% { transform: rotate(7deg); }
+  80% { transform: rotate(-2deg); }
+}
+
+/* Off it goes, and back in from behind. */
+@keyframes ic-fly {
+  0% { transform: translate(0, 0); opacity: 1; }
+  38% { transform: translate(8px, -4px); opacity: 0; }
+  39% { transform: translate(-7px, 3.5px); opacity: 0; }
+  78% { transform: translate(0.6px, -0.3px); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+
+/* The map pin falls and lands. */
+@keyframes ic-drop {
+  0% { transform: translateY(-7px); opacity: 0; }
+  40% { transform: translateY(0) scale(1.1, 0.86); opacity: 1; }
+  62% { transform: translateY(-1.2px) scale(0.96, 1.05); }
+  82% { transform: translateY(0) scale(1.02, 0.98); }
+  100% { transform: none; opacity: 1; }
+}
+
+/* The courier's bike lifts its front wheel and moves on. `translate` composes with the wheelie. */
+@keyframes ic-wheelie {
+  0%, 100% { transform: rotate(0); }
+  35% { transform: rotate(-9deg); }
+  65% { transform: rotate(1.5deg); }
+}
+
+@keyframes ic-ride {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 2.8px 0; }
+  70% { translate: -0.6px 0; }
+}
+
+@keyframes ic-aim {
+  0%, 100% { transform: translate(0, 0); }
+  40% { transform: translate(1.8px, -1.8px); }
+  70% { transform: translate(-0.4px, 0.4px); }
+}
+
+/* The magnifier looks around. */
+@keyframes ic-look {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-1.6px, -1.2px); }
+  55% { transform: translate(1.6px, -0.6px); }
+  80% { transform: translate(-0.4px, 0.4px); }
+}
+
+@keyframes ic-blink {
+  0%, 100% { transform: scaleY(1); }
+  30%, 45% { transform: scaleY(0.08); }
+}
+
+@keyframes ic-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-1.2px); }
+  40%, 80% { transform: translateX(1.2px); }
+}
+
+/* A line is drawn (check marks, the trend). */
+@keyframes ic-draw {
+  from { stroke-dasharray: var(--ic-len); stroke-dashoffset: var(--ic-len); }
+  to { stroke-dasharray: var(--ic-len); stroke-dashoffset: 0; }
+}

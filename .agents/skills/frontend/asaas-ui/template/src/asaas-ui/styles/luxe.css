@@ -1,0 +1,365 @@
+@import './identity.css';
+
+/*
+ * «أساس الفاخر» utilities and solid component variants. Opt-in: nothing here changes an
+ * existing class. Tokens from identity.css only; logical properties only; static shadows; every movement stops
+ * under prefers-reduced-motion.
+ */
+
+/* ───────── solid surfaces ───────── */
+.on-canvas {
+  background: var(--canvas);
+  color: var(--ink-1);
+}
+
+.surface {
+  background: var(--surface);
+  color: var(--ink-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--elev-1);
+}
+
+.surface--flat { box-shadow: none; }
+.surface--well { background: var(--surface-2); box-shadow: none; }
+.surface--raised { background: var(--raised); box-shadow: var(--elev-2); }
+.surface--window { border-radius: var(--radius-xl); box-shadow: var(--elev-3); }
+
+/* A gold hairline along the top edge: a hero or a featured card, once per screen. */
+.surface--crowned {
+  position: relative;
+  overflow: hidden;
+}
+
+.surface--crowned::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: 3px;
+  background: linear-gradient(90deg, transparent, var(--gold) 22%, var(--gold-deep) 50%, var(--gold) 78%, transparent);
+  pointer-events: none;
+}
+
+.card.surface { padding: 22px; }
+
+/* ───────── type scale ───────── */
+.t-caption { font-size: var(--fs-caption); line-height: 1.6; }
+.t-ui { font-size: var(--fs-ui); line-height: 1.6; }
+.t-body { font-size: var(--fs-body); line-height: var(--lh-body); }
+
+.t-lead {
+  font-family: var(--font-text);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-body);
+  color: var(--ink-2);
+}
+
+.t-h3,
+.t-h2,
+.t-h1,
+.t-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: var(--lh-heading);
+  color: var(--ink-1);
+  text-wrap: balance;
+}
+
+/* Serif Display is for the large headings only; a small heading stays in the interface face. */
+.t-h3 { font-family: var(--font); font-size: var(--fs-h3); }
+.t-h2 { font-size: var(--fs-h2); }
+.t-h1 { font-size: var(--fs-h1); }
+
+.t-display {
+  font-size: clamp(var(--fs-h1), 7vw, var(--fs-display));
+  line-height: var(--lh-tight);
+}
+
+.t-eyebrow {
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  color: var(--gold-deep);
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ───────── buttons: solid variants of .btn ───────── */
+.btn--gold,
+.btn--ink,
+.btn--solid {
+  border-radius: var(--radius-sm);
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* Matte gold: the one primary action of a screen. */
+.btn--gold {
+  color: var(--on-gold);
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(34, 31, 31, 0.14);
+}
+
+.btn--ink {
+  color: var(--on-ink);
+  background: var(--ink-1);
+  box-shadow: 0 1px 2px rgba(34, 31, 31, 0.14);
+}
+
+.btn--ink:hover:not(:disabled) { background: var(--ink-2); }
+
+.btn--solid {
+  color: var(--ink-1);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.btn--solid:hover:not(:disabled) {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+
+.btn--gold:focus-visible,
+.btn--ink:focus-visible,
+.btn--solid:focus-visible {
+  outline: 0;
+  box-shadow: var(--gold-ring);
+}
+
+/* لمعة الذهب: one pass of light across the gold button on hover, in the reading direction, under the label. */
+.btn--gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent 30%, var(--gold-sheen) 50%, transparent 70%);
+  transform: translateX(var(--sheen-from, 110%));
+  pointer-events: none;
+}
+
+[dir='ltr'] .btn--gold::after { --sheen-from: -110%; --sheen-to: 110%; }
+
+.btn--gold:hover:not(:disabled)::after {
+  animation: lux-sheen 900ms var(--ease-glide) 1 both;
+}
+
+@keyframes lux-sheen {
+  from { transform: translateX(var(--sheen-from, 110%)); }
+  to { transform: translateX(var(--sheen-to, -110%)); }
+}
+
+/* ───────── fields: solid ───────── */
+.input--solid {
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-1);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.input--solid::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.input--solid:hover { box-shadow: inset 0 0 0 1px var(--ink-4); }
+
+.input--solid:focus {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 0 4px var(--gold-soft);
+}
+
+select.input--solid option { background: var(--surface); color: var(--ink-1); }
+
+/* ───────── tags: state with a word (and an icon), never colour alone ───────── */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 24px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-2);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag svg { inline-size: 14px; block-size: 14px; flex: none; }
+.tag--ok { color: var(--ok); background: var(--ok-soft); box-shadow: none; }
+.tag--warn { color: var(--warn); background: var(--warn-soft); box-shadow: none; }
+.tag--err { color: var(--err); background: var(--err-soft); box-shadow: none; }
+.tag--info { color: var(--info); background: var(--info-soft); box-shadow: none; }
+.tag--gold { color: var(--gold-deep); background: var(--gold-soft); box-shadow: none; }
+
+/* ───────── coloured tiles: a white mark on the colour in --cat (e.g. a step's category) ───────── */
+.cat-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 46px;
+  block-size: 46px;
+  border-radius: 14px;
+  background: var(--cat, var(--gold-deep)); /* the site sets --cat per tile */
+  color: var(--on-tile);
+}
+
+.cat-tile svg { inline-size: 24px; block-size: 24px; }
+.cat-tile--sm { inline-size: 34px; block-size: 34px; border-radius: 11px; }
+.cat-tile--sm svg { inline-size: 18px; block-size: 18px; }
+
+.gold-ring { box-shadow: var(--gold-ring); }
+
+/* ───────── signature: الخيط الذهبي (data travelling along a line while a run is live) ─────────
+   SVG: <path class="gold-thread [gold-thread--live]"/> plus, while live, the halo and the glint drawn on the same
+   path with pathLength="100" (the GoldThread component). One glint per pass whatever the line's length. */
+.gold-thread {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.gold-thread--live { stroke: var(--gold); }
+
+.gold-thread__halo,
+.gold-thread__glint {
+  fill: none;
+  stroke-linecap: round;
+  animation: lux-thread var(--dur-thread) linear infinite;
+}
+
+.gold-thread__halo {
+  stroke: var(--gold-soft);
+  stroke-width: 9;
+  stroke-dasharray: 14 86;
+  animation-name: lux-thread-halo;
+}
+
+.gold-thread__glint {
+  stroke: var(--gold-deep);
+  stroke-width: 3;
+  stroke-dasharray: 10 90;
+}
+
+@keyframes lux-thread {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes lux-thread-halo {
+  from { stroke-dashoffset: 102; }
+  to { stroke-dashoffset: 2; }
+}
+
+/* ───────── signature: الختم (a published thing, sealed in gold with the logo's eight-point star) ───────── */
+.seal {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--seal-size, 72px);
+  block-size: var(--seal-size, 72px);
+  border-radius: 50%;
+  box-shadow: 0 12px 26px -14px rgba(74, 54, 22, 0.6);
+}
+
+.seal svg { display: block; inline-size: 100%; block-size: 100%; }
+.seal__s1 { stop-color: var(--gold-1); }
+.seal__s2 { stop-color: var(--gold-2); }
+.seal__ring { fill: none; stroke: var(--on-gold); stroke-opacity: 0.5; stroke-width: 1.4; }
+.seal__ring--fine { stroke-opacity: 0.32; stroke-width: 0.8; stroke-dasharray: 1.2 2.4; }
+.seal__star { fill: var(--on-gold); }
+
+.seal--stamp { animation: lux-stamp var(--dur-moment) var(--ease-pop) both; }
+
+.seal--stamp::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: lux-stamp-ring 720ms var(--ease-exit) calc(var(--dur-moment) * 0.5) 1 both;
+}
+
+@keyframes lux-stamp {
+  0% { opacity: 0; transform: scale(1.55) rotate(-14deg); }
+  62% { opacity: 1; transform: scale(0.95) rotate(2deg); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes lux-stamp-ring {
+  from { opacity: 0.85; transform: scale(0.92); }
+  to { opacity: 0; transform: scale(1.38); }
+}
+
+/* ───────── signature: لمعة الذهب on loading placeholders ───────── */
+.gold-shimmer-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.gold-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  block-size: var(--shimmer-h, 14px);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.gold-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 22%, var(--gold-soft) 42%, var(--gold-sheen) 50%, var(--gold-soft) 58%, transparent 78%);
+  transform: translateX(var(--sheen-from, 100%));
+  animation: lux-shimmer var(--dur-shimmer) var(--ease-glide) infinite;
+}
+
+[dir='ltr'] .gold-shimmer::after { --sheen-from: -100%; --sheen-to: 100%; }
+
+@keyframes lux-shimmer {
+  from { transform: translateX(var(--sheen-from, 100%)); }
+  to { transform: translateX(var(--sheen-to, -100%)); }
+}
+
+/* ───────── the star divider (the logo's star between two hairlines) ───────── */
+.star-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--gold);
+}
+
+.star-rule::before,
+.star-rule::after {
+  content: '';
+  flex: 1;
+  block-size: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong));
+}
+
+.star-rule::after { background: linear-gradient(90deg, var(--line-strong), transparent); }
+.star-rule svg { inline-size: 14px; block-size: 14px; flex: none; fill: currentColor; }
+.star-rule__label { font-size: var(--fs-caption); font-weight: 600; color: var(--ink-3); }
+
+/* ───────── reduced motion: every signature stays still and still says what it means ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .btn--gold:hover:not(:disabled)::after,
+  .seal--stamp,
+  .seal--stamp::after,
+  .gold-shimmer::after {
+    animation: none;
+  }
+
+  .gold-thread__halo,
+  .gold-thread__glint,
+  .gold-shimmer::after {
+    display: none;
+  }
+}

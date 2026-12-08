@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Asaas kit",
+    "slug": "asaas-mobile-kit",
+    "scheme": "asaaskit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "supportedLocales": ["ar", "en"]
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

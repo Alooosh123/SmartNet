@@ -1,0 +1,17 @@
+# Dart and Flutter tooling
+.dart_tool/
+build/
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.iml
+.idea/
+
+# Platform folders, if `flutter create .` was run to try the demo on a device
+android/
+ios/
+web/
+windows/
+macos/
+linux/

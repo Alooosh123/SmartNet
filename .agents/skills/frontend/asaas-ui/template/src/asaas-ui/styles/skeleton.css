@@ -1,0 +1,140 @@
+/* ───────── Skeleton loading (ui/Skeleton.tsx) ─────────
+   A placeholder (.sk) is a quiet glass slab; the bones inside it carry the light. All bones share one fixed
+   gradient, so a single sweep crosses the whole page instead of every bar blinking on its own. */
+
+.skeleton.sk {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  overflow: hidden;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--glass-inset) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  animation: sk-in 0.45s ease both;
+  animation-delay: calc(min(var(--i, 0), 8) * 45ms);
+}
+
+.sk-bone {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--text) 11%, transparent);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    var(--glass-sheen, color-mix(in srgb, #fff 45%, transparent)) 50%,
+    transparent 70%
+  );
+  background-size: 200vw 100%;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation: sk-sweep 1.6s ease-in-out infinite;
+}
+.sk-bone--round { border-radius: 50%; }
+.sk-pill.sk-bone { border-radius: 999px; }
+
+@keyframes sk-sweep {
+  from { background-position: 150vw 0; }
+  to { background-position: -50vw 0; }
+}
+/* Arabic reads right to left: so does the light. */
+:root[dir='rtl'] .sk-bone { animation-name: sk-sweep-rtl; }
+@keyframes sk-sweep-rtl {
+  from { background-position: -50vw 0; }
+  to { background-position: 150vw 0; }
+}
+
+@keyframes sk-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Shapes */
+.sk--row { align-items: center; }
+.sk--card,
+.sk--panel { flex-direction: column; }
+.sk--card { padding: 16px; }
+.sk--panel { padding: 18px 20px; gap: 16px; }
+.sk--tile { flex-direction: column; justify-content: center; gap: 12px; min-height: 108px; padding: 18px; }
+
+.sk-stack { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.sk-stack--loose { gap: 14px; }
+.sk-grow { flex: 1; }
+.sk-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sk-chips { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+.sk--row .sk-pill { margin-inline-start: auto; }
+
+/* Whole views */
+.sk-page { display: flex; flex-direction: column; gap: var(--gutter, 18px); }
+.sk-page__head { display: flex; flex-direction: column; gap: 12px; padding-block: 6px 2px; }
+.sk-page__toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.sk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--gutter, 18px); }
+
+/* contain: its columns never widen a grid or flex parent; the board takes the width it is given. */
+.sk-board { display: flex; gap: 14px; overflow: hidden; align-items: flex-start; contain: inline-size; }
+.sk-board__col {
+  flex: 0 0 min(290px, 80vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--glass-inset) 45%, transparent);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  animation: sk-in 0.45s ease both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+.sk-board__col > .sk-head { padding: 4px 4px 6px; }
+.sk-board__col > .sk-head .sk-pill { margin-inline-start: auto; }
+.sk-board__card { gap: 10px; }
+
+.sk-chat { display: flex; flex-direction: column; gap: 14px; padding: 12px 4px; }
+.sk-chat__row { display: flex; align-items: flex-end; gap: 8px; }
+.sk-chat__row.is-mine { justify-content: flex-end; }
+.skeleton.sk.sk-chat__bubble {
+  flex-direction: column;
+  gap: 8px;
+  max-width: 78%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  border-end-start-radius: 6px;
+}
+.sk-chat__row.is-mine .skeleton.sk.sk-chat__bubble {
+  border-end-start-radius: 18px;
+  border-end-end-radius: 6px;
+  background: color-mix(in srgb, var(--accent-fill) 14%, transparent);
+}
+
+.sk-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.sk-calendar__head { display: flex; justify-content: center; padding: 6px 0; }
+.sk-calendar__head .sk-bone { margin-inline: auto; }
+.skeleton.sk.sk-calendar__cell { flex-direction: column; gap: 6px; min-height: 92px; padding: 8px; border-radius: var(--radius-sm, 10px); }
+
+.sk-table {
+  display: grid;
+  grid-template-columns: 1.6fr repeat(calc(var(--cols, 4) - 1), minmax(0, 1fr));
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.sk-table__head,
+.sk-table__cell { display: flex; align-items: center; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--hairline); }
+.sk-table__head { min-height: 42px; background: color-mix(in srgb, var(--glass-inset) 70%, transparent); }
+.sk-table__cell { animation: sk-in 0.45s ease both; animation-delay: calc(min(var(--i, 0), 8) * 45ms); }
+
+@media (max-width: 640px) {
+  .sk-table__head,
+  .sk-table__cell { padding: 0 8px; }
+  .skeleton.sk.sk-calendar__cell { min-height: 54px; }
+  .sk-calendar__cell .sk-pill { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-bone,
+  .skeleton.sk,
+  .sk-board__col,
+  .sk-table__cell { animation: none; }
+}

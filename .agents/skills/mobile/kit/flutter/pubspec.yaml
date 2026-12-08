@@ -1,0 +1,28 @@
+name: asaas_mobile_kit
+description: The ASAAS mobile UI kit for Flutter (Arabic right to left first, English optional). Apps copy lib/asaas_ui into their project; this package only exists to check the kit.
+publish_to: none
+
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  flutter_svg: ^2.5.1
+  http: ^1.6.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+# The Thmanyah fonts are licensed and never committed, so this check project runs on fallback fonts.
+# An app declares them as shown at the top of lib/asaas_ui/asaas_ui.dart.
+flutter:
+  uses-material-design: true

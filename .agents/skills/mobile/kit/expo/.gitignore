@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+android/
+ios/
+# Licensed font files: they stay on the machine and go into builds only.
+assets/fonts/thmanyah/*.otf

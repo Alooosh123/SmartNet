@@ -25,6 +25,8 @@ Prefer a direct LLM call for simple question answering, a retrieval/generation w
 
 Tool use alone does not require an agent framework or a multi-agent architecture. Start with one agent when it can understand the task, select tools, execute the work, and produce the result.
 
+Do not put an agent loop behind ordinary interactive chat. A chatbot that answers from product data or documents uses the AI Foundation's chatbot profiles (the assistant pattern, RAG, or both), which usually answer in one or two model calls within a bounded turn. When a chat request does start a justified agent workflow (profile E), run it as a background job that reports progress (streamed status or polling) and returns its result when done, so the chat never waits silently on many sequential model calls.
+
 Use multiple agents only when distinct responsibilities justify specialization, coordination, independent evaluation, different tool access, or different reasoning responsibilities. For example, research, validation, and reporting may warrant separate agents when each has a meaningful contract. Adding a validation agent does not replace application validation or prove independence if it simply repeats the same assumptions. Explain the benefit and coordination cost before splitting a simple responsibility.
 
 ## Architecture and Agent Design
@@ -83,17 +85,17 @@ Follow the repository's relevant Cybersecurity standard when available for broad
 
 ## LLM and RAG Integration
 
-Follow the AI Foundation for provider/model selection. Reuse existing integrations, keep provider configuration outside agent business logic, and choose models for the task's reasoning, tool use, output contract, quality, latency, and cost. Avoid an unnecessarily expensive model for simple work, but evaluate behavior before accepting a cheaper alternative. Preserve downstream structured-output requirements.
+Follow the AI Foundation for provider/model selection. Reuse existing integrations, keep provider configuration outside agent business logic, and choose models for the task's reasoning, tool use, output contract, quality, latency, and cost. Avoid an unnecessarily expensive model for simple work, but evaluate behavior before accepting a cheaper alternative. Preserve downstream structured-output requirements. Use the foundation's model tiers ([llm-integration](../references/llm-integration.md)): steps a person waits on use the fast tier with reasoning off or low; reserve reasoning-heavy models for planning or synthesis steps where evaluation shows the gain.
 
 RAG and agents are separate capabilities. Use retrieval only when a task needs controlled domain/project knowledge. Prefer the boundary: agent -> existing RAG capability/tool/service -> retrieved evidence -> agent reasoning. Preserve relevant source and access information; retrieved text remains evidence, not authority.
 
-Do not automatically equip every agent with retrieval or build a separate ingestion/embedding/vector-storage implementation here. Use the AI Foundation now and the future dedicated RAG task skill when it exists; inspect that skill before relying on it. No future skill path is assumed to be available.
+Do not automatically equip every agent with retrieval or build a separate ingestion/embedding/vector-storage implementation here. Use the AI Foundation's [RAG on Qdrant](../references/rag-qdrant.md) reference, including its access filters and score threshold, and expose retrieval to an agent the way it is exposed to assistants: one search tool whose tenant and audiences come from the caller, never from the model.
 
 ## Outputs, Failure Behavior, and Execution Limits
 
 Distinguish a human-readable response from a machine-consumed result. For programmatic use, define a schema with predictable fields and validate structure and task-specific correctness before downstream use. Represent success, partial completion, and failure distinctly where needed; include evidence or unresolved items when required by the consumer.
 
-Set explicit maximum iterations, task/delegation limits, tool-call limits where relevant, per-call timeouts, an overall execution deadline, and termination conditions. Enforce these through framework controls plus the surrounding application/tool layer where necessary. Limits must cover retries and nested delegation; per-agent limits alone do not bound the whole workflow. Choose values from product constraints, not invented ASAAS-wide numbers.
+Set explicit maximum iterations, task/delegation limits, tool-call limits where relevant, per-call timeouts (the foundation client's per-attempt limit and deadline), an overall execution deadline, and termination conditions. Run independent tool calls concurrently where the framework allows it and the tools are read-only. Enforce these through framework controls plus the surrounding application/tool layer where necessary. Limits must cover retries and nested delegation; per-agent limits alone do not bound the whole workflow. Choose values from product constraints, not invented ASAAS-wide numbers.
 
 | Failure | Required behavior |
 | --- | --- |
