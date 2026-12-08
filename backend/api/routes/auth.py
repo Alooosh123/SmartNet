@@ -1,3 +1,4 @@
+from utils.image_validation import validate_image
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from pathlib import Path
@@ -466,7 +467,7 @@ async def reconcile_payment_statement(
     """
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="ارفع كشفاً بصيغة CSV فقط.")
-    contents = await file.read()
+    contents = await file.read(2 * 1024 * 1024 + 1)
     if not contents or len(contents) > 2 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="حجم ملف كشف الحساب يجب ألا يتجاوز 2 ميجابايت.")
     try:
@@ -790,14 +791,11 @@ async def upload_registration_receipt(
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="يسمح فقط بملفات JPG أو PNG أو WEBP")
 
-    contents = await file.read()
+    contents = await file.read(5 * 1024 * 1024 + 1)
     if not contents or len(contents) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="حجم الصورة يجب ألا يتجاوز 5 ميجابايت")
     try:
-        image = Image.open(BytesIO(contents))
-        image.verify()
-        if image.format not in {"JPEG", "PNG", "WEBP"}:
-            raise ValueError("Unsupported image format")
+        validate_image(contents, file.content_type)
     except Exception:
         raise HTTPException(status_code=400, detail="الملف المرفوع ليس صورة سليمة")
 

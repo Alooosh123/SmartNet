@@ -1,11 +1,15 @@
+from utils.image_validation import validate_image
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from pydantic import BaseModel
+from modules.cards.schemas import CardGenerateRequest, CustomCardsRequest, CustomCardItem
+from modules.cards.repository import list_visible_batches, get_visible_batch
+from modules.cards.service import card_batch_limit
 from pathlib import Path
 from typing import Optional
 import uuid
+import logging
 from io import BytesIO
 from PIL import Image
 
@@ -15,23 +19,7 @@ from services.mikrotik_service import CardCapacityError, mikrotik_service
 from services.pdf_service import pdf_service
 
 router = APIRouter(prefix="/cards", tags=["cards"])
-
-class CardGenerateRequest(BaseModel):
-    count: int
-    profile: str
-    length: int = 6
-    hide_password: bool = False
-    card_image: Optional[str] = None
-
-class CustomCardItem(BaseModel):
-    username: str
-    password: str | None = None
-
-class CustomCardsRequest(BaseModel):
-    profile: str = "1 Day"
-    hide_password: bool = False
-    card_image: Optional[str] = None
-    cards: list[CustomCardItem]
+logger = logging.getLogger(__name__)
 
 @router.post("/upload-image")
 async def upload_card_image(
@@ -48,15 +36,12 @@ async def upload_card_image(
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="نوع الصورة غير مدعوم. يرجى رفع ملف JPG أو PNG أو WEBP.")
 
-    contents = await file.read()
+    contents = await file.read(5 * 1024 * 1024 + 1)
     if not contents or len(contents) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="حجم الصورة يجب ألا يتجاوز 5 ميجابايت")
     expected_extension, expected_format = allowed_types[file.content_type]
     try:
-        image = Image.open(BytesIO(contents))
-        image.verify()
-        if image.format != expected_format:
-            raise ValueError("Image format does not match declared content type")
+        validate_image(contents, file.content_type)
     except Exception:
         raise HTTPException(status_code=400, detail="الملف المرفوع ليس صورة سليمة أو لا يطابق نوع المحتوى")
 
@@ -84,7 +69,7 @@ async def generate_cards(
     client_obj = current_user.get("obj")
     plan = getattr(client_obj, "plan", "monthly") or "monthly"
 
-    if role != "admin" and plan == "semi_annual" and req.count > 100:
+    if req.count > card_batch_limit(role, plan) and role != "admin" and plan == "semi_annual":
         raise HTTPException(status_code=400, detail="الحد الأقصى لتوليد الكروت في الباقة النصف سنوية هو 100 كرت للدفعة الواحدة.")
 
     if req.count < 1 or req.count > 1000:
@@ -133,7 +118,8 @@ async def generate_cards(
         raise HTTPException(status_code=409, detail="الأرقام المتاحة لا تكفي للدفعة. زد طول اسم المستخدم.") from exc
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Card generation failed")
+        raise HTTPException(status_code=500, detail="تعذر إصدار الدفعة. راجع حالة الراوتر قبل إعادة المحاولة") from e
 
 @router.post("/custom", response_model=schemas.CardBatchResponse)
 async def generate_custom_cards(
@@ -143,6 +129,10 @@ async def generate_custom_cards(
 ):
     if not req.cards or len(req.cards) == 0:
         raise HTTPException(status_code=400, detail="يجب إدخال كرت واحد على الأقل")
+    role = current_user.get("role")
+    plan = getattr(current_user.get("obj"), "plan", "monthly") or "monthly"
+    if len(req.cards) > card_batch_limit(role, plan) and role != "admin" and plan == "semi_annual":
+        raise HTTPException(status_code=400, detail="الحد الأقصى للباقة النصف سنوية 100 كرت للدفعة الواحدة")
     if len(req.cards) > 1000:
         raise HTTPException(status_code=400, detail="الحد الأقصى للدفعة الواحدة هو 1000 كرت")
 
@@ -211,7 +201,8 @@ async def generate_custom_cards(
         return batch
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Card generation failed")
+        raise HTTPException(status_code=500, detail="تعذر إصدار الدفعة. راجع حالة الراوتر قبل إعادة المحاولة") from e
 
 
 @router.get("/batches", response_model=list[schemas.CardBatchResponse])
@@ -219,11 +210,8 @@ async def get_batches(
     current_user: dict = Depends(get_current_cards_user),
     db: AsyncSession = Depends(database.get_db)
 ):
-    query = select(models.CardBatch)
-    if current_user.get("role") != "admin":
-        query = query.where(models.CardBatch.owner_username == current_user.get("username"))
-    result = await db.execute(query.order_by(models.CardBatch.id.desc()))
-    return result.scalars().all()
+    return await list_visible_batches(db, current_user)
+
 
 @router.get("/{batch_id}/pdf")
 async def download_batch_pdf(
@@ -231,15 +219,8 @@ async def download_batch_pdf(
     current_user: dict = Depends(get_current_cards_user),
     db: AsyncSession = Depends(database.get_db)
 ):
-    result = await db.execute(select(models.CardBatch).where(models.CardBatch.id == batch_id))
-    batch = result.scalars().first()
+    batch = await get_visible_batch(db, current_user, batch_id)
     if batch is None or not batch.pdf_path:
-        raise HTTPException(status_code=404, detail="ملف PDF غير موجود")
-    if (
-        current_user.get("role") != "admin"
-        and batch.owner_username != current_user.get("username")
-    ):
-        # Do not disclose whether another subscriber's batch exists.
         raise HTTPException(status_code=404, detail="ملف PDF غير موجود")
 
     private_pdf_root = (
@@ -257,7 +238,8 @@ async def download_batch_pdf(
     return FileResponse(
         str(pdf_file),
         media_type="application/pdf",
-        filename=f"smartnet_batch_{batch_id}.pdf"
+        filename=f"smartnet_batch_{batch_id}.pdf",
+        headers={"Cache-Control": "private, no-store"}
     )
 
 

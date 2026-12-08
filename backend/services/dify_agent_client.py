@@ -173,7 +173,7 @@ async def invoke_agent(
             raise DifyAgentTransportError("Dify supervisor recommendation did not match SmartNet's fixed task map.")
         result["target_path"] = f"/webhook/{AGENT_WEBHOOK_PATHS[expected_id]}"
 
-    result.setdefault("provider", "dify")
+    result["provider"] = "dify"
     result.setdefault("execution_authority", "read_only_advisory")
     result.setdefault("side_effects_performed", False)
     return result

@@ -1,8 +1,9 @@
+import assistantAvatar from "./asaas-ui/assets/assistant/face-smile.webp";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, Wifi, Users, CreditCard, Layers3, LogOut, RefreshCw,
   Router, ShieldCheck, FileDown, Plus, Power, CheckCircle2, XCircle,
-  Menu, X, AlertTriangle, Search, Eye, CalendarClock, MessageCircle, LockKeyhole
+  Menu, X, AlertTriangle, Search, Eye, CalendarClock, MessageCircle, LockKeyhole, Sun, Moon
 } from "lucide-react";
 
 const API = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "" : "http://127.0.0.1:8000")).replace(/\/$/, "");
@@ -38,6 +39,19 @@ const clientNav = [
   { id: "chat", label: "المساعد والدعم", icon: MessageCircle },
 ];
 
+function BrandMark({ small = false }) {
+  return <div className={small ? "brand-mark small" : "brand-mark"}><img className="logo-dark" src="/logo-dark.png" alt="أساس"/><img className="logo-light" src="/logo-light.png" alt="أساس"/></div>;
+}
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
+  function toggle() {
+    const next = !dark;
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    try { localStorage.setItem("smartnet-theme", next ? "dark" : "light"); } catch {}
+    setDark(next);
+  }
+  return <button type="button" className="theme-toggle" onClick={toggle} aria-label={dark ? "تفعيل المظهر الفاتح" : "تفعيل المظهر الداكن"} aria-pressed={dark}>{dark ? <Sun size={17}/> : <Moon size={17}/>}<span>{dark ? "فاتح" : "داكن"}</span></button>;
+}
 function Registration({ onBack }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -106,8 +120,8 @@ function Registration({ onBack }) {
     finally { setBusy(false); event.target.value = ""; }
   }
 
-  return <main className="login-shell"><div className="login-card">
-    <div className="brand-mark"><Wifi size={28}/></div>
+  return <main className="login-shell"><div className="login-card glass">
+    <BrandMark/><ThemeToggle/>
     <p className="eyebrow">SMARTNET SUBSCRIPTIONS</p>
     <h1>إنشاء اشتراك جديد</h1>
     <p className="muted">أنشئ طلبك، ثم أكمل الدفع وانتظر مراجعة الإدارة.</p>
@@ -164,8 +178,8 @@ function Login({ onLogin }) {
   }
   if (mode === "register") return <Registration onBack={() => setMode("login")} />;
   return <main className="login-shell">
-    <div className="login-card">
-      <div className="brand-mark"><Wifi size={28}/></div>
+    <div className="login-card glass">
+      <BrandMark/><ThemeToggle/>
       <p className="eyebrow">SMARTNET CONTROL CENTER</p>
       <h1>إدارة الشبكة بوضوح</h1>
       <p className="muted">سجّل الدخول بحساب المدير أو حساب المشترك.</p>
@@ -182,7 +196,7 @@ function Login({ onLogin }) {
 }
 
 function Stat({ icon: Icon, label, value, note }) {
-  return <div className="stat-card">
+  return <div className="stat-card glass">
     <div className="stat-icon"><Icon size={20}/></div>
     <div><span className="muted">{label}</span><strong>{value ?? "—"}</strong><small className="muted">{note}</small></div>
   </div>;
@@ -458,7 +472,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={`sidebar ${mobileNav ? "open" : ""}`}>
-      <div className="sidebar-brand"><div className="brand-mark small"><Wifi size={21}/></div><div><b>SmartNet</b><small>Network Console</small></div><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X/></button></div>
+      <div className="sidebar-brand"><BrandMark small/><div><b>SmartNet</b><small>Network Console</small></div><button className="icon-btn mobile-close" aria-label="إغلاق القائمة" onClick={()=>setMobileNav(false)}><X/></button></div>
       <div className="nav-label">{isAdmin ? "الإدارة" : "حساب المشترك"}</div>
       <nav>{navItems.map(item=><button key={item.id} className={page===item.id?"nav-item active":"nav-item"} onClick={()=>{setPage(item.id);setMobileNav(false);}}><item.icon size={18}/><span>{item.label}</span></button>)}</nav>
       <div className="sidebar-bottom">
@@ -470,8 +484,8 @@ function App() {
     {mobileNav && <button className="nav-scrim" aria-label="إغلاق القائمة" onClick={()=>setMobileNav(false)}/>}
     <main className="main">
       <header className="topbar">
-        <div className="topbar-title"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div><span className="eyebrow">SMARTNET / CONTROL</span><h1>{navItems.find(n=>n.id===page)?.label}</h1></div></div>
-        <div className="topbar-actions"><span className="user-chip"><span className="online-dot"/>{username}</span><button className="icon-btn" onClick={loadAll} title="تحديث البيانات"><RefreshCw size={18} className={busy?"spin":""}/></button></div>
+        <div className="topbar-title"><button className="icon-btn mobile-menu" aria-label="فتح القائمة" onClick={()=>setMobileNav(true)}><Menu/></button><div><span className="eyebrow">SMARTNET / CONTROL</span><h1>{navItems.find(n=>n.id===page)?.label}</h1></div></div>
+        <div className="topbar-actions"><ThemeToggle/><span className="user-chip"><span className="online-dot"/>{username}</span><button className="icon-btn" onClick={loadAll} title="تحديث البيانات"><RefreshCw size={18} className={busy?"spin":""}/></button></div>
       </header>
       <div className="content">
         {error && <div className="alert error"><AlertTriangle size={17}/><span>{error}</span><button onClick={()=>setError("")}><X size={16}/></button></div>}
@@ -485,14 +499,14 @@ function App() {
             <Stat icon={CreditCard} label="طلبات بانتظار المراجعة" value={pending} note="تحتاج قرار الإدارة"/>
           </div>
           <div className="two-col">
-            <div className="panel"><div className="panel-head"><h3><Router size={18}/> حالة الراوتر</h3><span className="muted">{router?.version || "—"}</span></div>
+            <div className="panel glass"><div className="panel-head"><h3><Router size={18}/> حالة الراوتر</h3><span className="muted">{router?.version || "—"}</span></div>
               <div className="detail-grid"><div><small>اسم اللوحة</small><b>{router?.["board-name"] || router?.board_name || "—"}</b></div><div><small>وقت التشغيل</small><b>{router?.uptime || "—"}</b></div><div><small>استخدام CPU</small><b>{router?.["cpu-load"] ?? router?.cpu_load ?? "—"}%</b></div><div><small>البيئة</small><b>{health?.environment || "—"}</b></div></div>
             </div>
-            <div className="panel"><div className="panel-head"><h3><ShieldCheck size={18}/> جاهزية التشغيل</h3></div>
+            <div className="panel glass"><div className="panel-head"><h3><ShieldCheck size={18}/> جاهزية التشغيل</h3></div>
               <ul className="check-list"><li><span className={health?.database==="connected"?"check-dot":"bad-dot"}/><span>قاعدة البيانات</span><b>{health?.database || "غير متاح"}</b></li><li><span className={health?.mikrotik_demo_mode?"warn-dot":"check-dot"}/><span>تكامل MikroTik</span><b>{health?.mikrotik_demo_mode?"وضع تجريبي":"وضع حقيقي"}</b></li><li><span className={health?.payment_demo_mode?"warn-dot":"check-dot"}/><span>الدفع</span><b>{health?.payment_demo_mode?"وضع تجريبي":"وضع حقيقي"}</b></li></ul>
             </div>
           </div>
-          <div className="panel"><div className="panel-head"><h3>آخر دفعات الكروت</h3><button className="text-btn" onClick={()=>setPage("cards")}>عرض الكل</button></div><BatchTable batches={batches.slice(0,5)} onDownload={async id=>{try{const blob=await api(`/cards/${id}/pdf`,token);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`smartnet_batch_${id}.pdf`;a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message);}}}/></div>
+          <div className="panel glass"><div className="panel-head"><h3>آخر دفعات الكروت</h3><button className="text-btn" onClick={()=>setPage("cards")}>عرض الكل</button></div><BatchTable batches={batches.slice(0,5)} onDownload={async id=>{try{const blob=await api(`/cards/${id}/pdf`,token);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`smartnet_batch_${id}.pdf`;a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message);}}}/></div>
         </section> : <section className="page-section">
           <div className="welcome-row"><div><h2>مرحباً، {username}</h2><p className="muted">تابع باقتك وحالة اشتراكك واستخدم المساعد الذكي للدعم.</p></div><span className={userProfile?.is_active ? "status-pill good" : "status-pill warn"}>{userProfile?.is_active ? "الحساب نشط" : "الحساب غير نشط"}</span></div>
           <div className="stats-grid">
@@ -502,14 +516,14 @@ function App() {
             <Stat icon={Wifi} label="الراوتر" value={router?.version || "متصل عبر الإدارة"} note="حالة الشبكة"/>
           </div>
           <div className="two-col">
-            <div className="panel"><div className="panel-head"><h3><ShieldCheck size={18}/> صلاحيات حسابك</h3></div>
+            <div className="panel glass"><div className="panel-head"><h3><ShieldCheck size={18}/> صلاحيات حسابك</h3></div>
               <ul className="check-list">
                 <li><span className={userProfile?.can_manage_cards ? "check-dot" : "warn-dot"}/><span>إدارة الكروت</span><b>{userProfile?.can_manage_cards ? "متاحة" : "غير متاحة"}</b></li>
                 <li><span className={userProfile?.can_manage_users ? "check-dot" : "warn-dot"}/><span>إدارة المستخدمين</span><b>{userProfile?.can_manage_users ? "متاحة" : "غير متاحة"}</b></li>
                 <li><span className={userProfile?.can_reboot_network ? "check-dot" : "warn-dot"}/><span>إعادة تشغيل الشبكة</span><b>{userProfile?.can_reboot_network ? "متاحة" : "غير متاحة"}</b></li>
               </ul>
             </div>
-            <div className="panel"><div className="panel-head"><h3><MessageCircle size={18}/> الدعم الذكي</h3></div>
+            <div className="panel glass"><div className="panel-head"><h3><MessageCircle size={18}/> الدعم الذكي</h3></div>
               <p className="muted">استخدم المساعد للاستفسار عن باقتك أو مشاكل الاتصال أو طلب الدعم.</p>
               <button className="primary full" onClick={()=>setPage("chat")}>فتح المساعد الذكي</button>
               {userProfile?.can_reboot_network && <button className="danger-btn full" onClick={reboot}><Power size={16}/> إعادة تشغيل الشبكة</button>}
@@ -521,7 +535,7 @@ function App() {
           <div className="panel chat-panel">
             <div className="chat-messages">
               {chatMessages.map(item=><div key={item.id} className={item.sender==="client"?"chat-row own":"chat-row"}>
-                <div className="chat-avatar">{item.sender==="client"?"أنت":"SN"}</div>
+                <div className="chat-avatar">{item.sender==="client"?"أنت":<img src={assistantAvatar} alt="مساعد أساس"/>}</div>
                 <div className="chat-content"><small>{item.sender==="client"?"أنت":"مساعد SmartNet"} · {item.created_at ? new Date(item.created_at).toLocaleString("ar") : ""}</small><p>{item.message}</p></div>
               </div>)}
               {!chatMessages.length && <Empty text="ابدأ المحادثة بكتابة سؤالك عن الشبكة أو الاشتراك."/>}
@@ -535,11 +549,11 @@ function App() {
         {page==="router" && <section className="page-section">
           <div className="section-intro"><div><h2>الراوتر والمستخدمون</h2><p className="muted">إدارة جلسات Hotspot ومراقبة حالة MikroTik.</p></div><button className="danger-btn" onClick={reboot}><Power size={17}/> إعادة تشغيل الراوتر</button></div>
           <div className="stats-grid compact"><Stat icon={Activity} label="المستخدمون النشطون" value={users.length}/><Stat icon={Router} label="الموديل" value={router?.["board-name"] || router?.board_name || "—"}/><Stat icon={Activity} label="CPU" value={router?.["cpu-load"] ?? router?.cpu_load ?? "—"}/></div>
-          <div className="panel"><div className="panel-head"><h3>الجلسات النشطة</h3><button className="icon-btn" onClick={loadAll}><RefreshCw size={17}/></button></div>
+          <div className="panel glass"><div className="panel-head"><h3>الجلسات النشطة</h3><button className="icon-btn" onClick={loadAll}><RefreshCw size={17}/></button></div>
             {users.length ? <div className="table-wrap"><table><thead><tr><th>المستخدم</th><th>IP</th><th>MAC</th><th>مدة الاتصال</th><th>الإجراء</th></tr></thead><tbody>{users.map((u,i)=><tr key={u.id||u.username||i}><td className="mono">{u.user||u.name||u.username||"—"}</td><td className="mono">{u.address||u.ip||"—"}</td><td className="mono">{u["mac-address"]||u.mac||"—"}</td><td>{u.uptime||"—"}</td><td><button className="table-action danger" onClick={()=>{const target=u.user||u.name||u.username;if(window.confirm("فصل المستخدم "+target+" من شبكة Hotspot؟")) action(()=>api("/mikrotik/users/"+encodeURIComponent(target)+"/disconnect",token,{method:"POST"}),"تم تنفيذ عملية الفصل وتسجيلها.");}}>فصل</button></td></tr>)}</tbody></table></div>:<Empty text="لا توجد جلسات أو تعذر جلب المستخدمين."/>}
           </div>
 
-          {isAdmin && <div className="panel">
+          {isAdmin && <div className="panel glass">
             <div className="panel-head"><h3>طلبات عمليات الشبكة وموافقاتها</h3><button className="icon-btn" onClick={loadAll}><RefreshCw size={17}/></button></div>
             {networkActionRequests.filter(item=>item.status==="pending").length ? <div className="table-wrap"><table>
               <thead><tr><th>العملية</th><th>الهدف</th><th>مقدم الطلب</th><th>التاريخ</th><th>المراجعة</th></tr></thead>
@@ -549,7 +563,7 @@ function App() {
                 <td><div className="row-actions"><button className="approve-btn" onClick={()=>reviewNetworkRequest(item.id,true)}>اعتماد وتنفيذ</button><button className="table-action danger" onClick={()=>reviewNetworkRequest(item.id,false)}>رفض</button></div></td>
               </tr>)}</tbody></table></div> : <Empty text="لا توجد طلبات شبكة بانتظار المراجعة."/>}
           </div>}
-          {isAdmin && <div className="panel">
+          {isAdmin && <div className="panel glass">
             <div className="panel-head"><h3>المراقبة الذكية للراوتر</h3><button className="secondary" onClick={runNetworkDiagnostic}>تشخيص مشكلة</button></div>
             {networkObservations.length ? <div className="table-wrap"><table>
               <thead><tr><th>الحالة</th><th>وقت القراءة</th><th>CPU</th><th>الذاكرة الحرة MB</th><th>الجلسات</th><th>تحذير</th></tr></thead>
@@ -570,16 +584,16 @@ function App() {
           <div className="panel generator"><div><h3><Plus size={18}/> دفعة جديدة</h3><p className="muted">تأكد من وجود Profile بنفس الاسم على جهاز MikroTik قبل التوليد.</p></div>
             <form className="generate-form" onSubmit={generateCards}><label>عدد الكروت<input type="number" min="1" max="1000" value={count} onChange={e=>setCount(e.target.value)} required/></label><label>Profile<select value={profile} onChange={e=>setProfile(e.target.value)}><option>1 Day</option><option>1 Week</option><option>1 Month</option></select></label><button className="primary" disabled={generating}><FileDown size={17}/>{generating?"جارٍ التوليد...":"توليد وتنزيل PDF"}</button></form>
           </div>
-          <div className="panel"><div className="panel-head"><h3>سجل الدفعات</h3><span className="muted">{batches.length} دفعة</span></div><BatchTable batches={batches} onDownload={async id=>{try{const blob=await api(`/cards/${id}/pdf`,token);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`smartnet_batch_${id}.pdf`;a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message);}}}/></div>
+          <div className="panel glass"><div className="panel-head"><h3>سجل الدفعات</h3><span className="muted">{batches.length} دفعة</span></div><BatchTable batches={batches} onDownload={async id=>{try{const blob=await api(`/cards/${id}/pdf`,token);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`smartnet_batch_${id}.pdf`;a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message);}}}/></div>
         </section>}
         {page==="clients" && <section className="page-section">
           <div className="section-intro"><div><h2>المشتركون</h2><p className="muted">عرض حسابات العملاء ومدد صلاحيتها وإدارتها.</p></div><div className="search-box"><Search size={17}/><input placeholder="ابحث باسم المستخدم" value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
-          <div className="panel"><div className="table-wrap"><table><thead><tr><th>المستخدم</th><th>الباقة</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>إجراءات</th></tr></thead><tbody>{filteredClients.map(c=><tr key={c.id}><td className="mono">{c.username}</td><td><span className="plan-tag">{c.plan||"شهري"}</span></td><td><span className={c.is_active?"status-pill good":"status-pill warn"}>{c.is_active?"نشط":"معطل"}</span></td><td>{c.subscription_expires?new Date(c.subscription_expires).toLocaleString("ar"): "غير محدد"}</td><td><div className="row-actions"><button className="table-action" onClick={()=>{const days=window.prompt("عدد أيام التمديد؟","30");if(days && Number(days)>0) action(()=>api(`/auth/clients/${c.id}/extend?days=${Number(days)}`,token,{method:"POST"}),"تم تمديد الاشتراك.");}}>تمديد</button><button className="table-action danger" onClick={()=>{if(window.confirm("تعطيل هذا المشترك؟")) action(()=>api(`/auth/clients/${c.id}/deactivate`,token,{method:"POST"}),"تم تعطيل المشترك.");}}>تعطيل</button></div></td></tr>)}</tbody></table></div>{!filteredClients.length&&<Empty text="لا توجد نتائج مطابقة."/>}</div>
+          <div className="panel glass"><div className="table-wrap"><table><thead><tr><th>المستخدم</th><th>الباقة</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>إجراءات</th></tr></thead><tbody>{filteredClients.map(c=><tr key={c.id}><td className="mono">{c.username}</td><td><span className="plan-tag">{c.plan||"شهري"}</span></td><td><span className={c.is_active?"status-pill good":"status-pill warn"}>{c.is_active?"نشط":"معطل"}</span></td><td>{c.subscription_expires?new Date(c.subscription_expires).toLocaleString("ar"): "غير محدد"}</td><td><div className="row-actions"><button className="table-action" onClick={()=>{const days=window.prompt("عدد أيام التمديد؟","30");if(days && Number(days)>0) action(()=>api(`/auth/clients/${c.id}/extend?days=${Number(days)}`,token,{method:"POST"}),"تم تمديد الاشتراك.");}}>تمديد</button><button className="table-action danger" onClick={()=>{if(window.confirm("تعطيل هذا المشترك؟")) action(()=>api(`/auth/clients/${c.id}/deactivate`,token,{method:"POST"}),"تم تعطيل المشترك.");}}>تعطيل</button></div></td></tr>)}</tbody></table></div>{!filteredClients.length&&<Empty text="لا توجد نتائج مطابقة."/>}</div>
         </section>}
         {page==="payments" && <section className="page-section">
           <div className="section-intro"><div><h2>طلبات الاشتراك والدفع</h2><p className="muted">راجع إشعار الدفع أو صورة الحوالة قبل اعتماد حساب العميل.</p></div></div>
           <div className="alert warning"><AlertTriangle size={18}/> رفع صورة الحوالة لا يؤكد الدفع تلقائياً. تحقق من التحويل في حسابك أو بوابة الدفع قبل الموافقة.</div>
-          <div className="panel">
+          <div className="panel glass">
             <div className="panel-head"><h3>مطابقة الحوالات وكشوف الحساب</h3><span className="muted">الإجمالي الموثق: {paymentReconciliation?.verified_total||"0.00"} USD</span></div>
             <p className="muted">ارفع كشف CSV موحداً يحتوي الأعمدة reference,amount,currency,status. المطابقة للعرض فقط ولا تؤكد دفعاً أو تفعّل اشتراكاً.</p>
             <label>ملف كشف الحساب CSV<input type="file" accept=".csv,text/csv" onChange={uploadReconciliationStatement} disabled={statementUploading}/></label>
@@ -600,7 +614,7 @@ function App() {
               <small className="muted">SHA256: {statementResult.statement_sha256}</small>
             </div>}
           </div>
-          <div className="panel"><div className="table-wrap"><table><thead><tr><th>رقم الطلب</th><th>المستخدم</th><th>الباقة</th><th>المبلغ</th><th>الدفع</th><th>الحوالة</th><th>الإجراء</th></tr></thead><tbody>{registrations.map(r=><tr key={r.id}><td>#{r.id}</td><td className="mono">{r.username}</td><td>{r.plan}</td><td>{r.price} USD</td><td><span className={r.paid?"status-pill good":"status-pill warn"}>{r.paid?"مسجل كمدفوع":"بانتظار الدفع"}</span></td><td>{r.receipt_image?<button className="table-action" onClick={()=>downloadReceipt(r.id)}><Eye size={15}/> عرض</button>:"—"}</td><td><div className="row-actions">
+          <div className="panel glass"><div className="table-wrap"><table><thead><tr><th>رقم الطلب</th><th>المستخدم</th><th>الباقة</th><th>المبلغ</th><th>الدفع</th><th>الحوالة</th><th>الإجراء</th></tr></thead><tbody>{registrations.map(r=><tr key={r.id}><td>#{r.id}</td><td className="mono">{r.username}</td><td>{r.plan}</td><td>{r.price} USD</td><td><span className={r.paid?"status-pill good":"status-pill warn"}>{r.paid?"مسجل كمدفوع":"بانتظار الدفع"}</span></td><td>{r.receipt_image?<button className="table-action" onClick={()=>downloadReceipt(r.id)}><Eye size={15}/> عرض</button>:"—"}</td><td><div className="row-actions">
             {!r.processed&&!r.paid&&<button className="table-action" onClick={()=>verifyManualPayment(r)}>تأكيد وصول المبلغ</button>}
             {!r.processed&&r.paid&&<button className="approve-btn" onClick={()=>{if(window.confirm("تفعيل حساب العميل الآن؟")) action(()=>api(`/auth/registrations/${r.id}/approve`,token,{method:"POST"}),"تم اعتماد الاشتراك.")}}><CheckCircle2 size={15}/> اعتماد الاشتراك</button>}
             {r.processed&&<span className="muted">معتمد</span>}
