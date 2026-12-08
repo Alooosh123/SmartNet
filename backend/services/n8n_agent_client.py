@@ -110,6 +110,9 @@ def _decimal_equal(left: Any, right: Any) -> bool:
 def _sanitize_payload_for_agent(agent_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     """Drop sensitive data before n8n stores webhook execution input."""
     request_id = payload.get("request_id")
+    if agent_id == "00":
+        task = payload.get("task")
+        return {"request_id": request_id, "task": task if isinstance(task, str) and task in TASK_TO_AGENT else "unsupported_task"}
     if agent_id in {"01", "02", "06", "11"}:
         return {"request_id": request_id}
     if agent_id == "08":
@@ -198,7 +201,7 @@ def _sanitize_payload_for_agent(agent_id: str, payload: dict[str, Any]) -> dict[
             if isinstance(item, dict) and item.get("role") in allowed_roles and item.get("permission") in allowed_permissions
         ]
         return {"request_id": request_id, "roles": safe_roles, "permissions": safe_permissions}
-    return {key: value for key, value in payload.items() if key != "request_id"}
+    return {"request_id": request_id}
 
 def _build_webhook_url(agent_id: str, config: Any = settings) -> str:
     path = AGENT_WEBHOOK_PATHS.get(str(agent_id))

@@ -222,8 +222,12 @@ def _rate_limit_policy(method: str, path: str):
         return ("wallet-transaction-verification", 10, 60)
     if path == "/mikrotik/reboot":
         return ("router-reboot", 3, 60)
-    if path == "/cards/generate":
+    if path in {"/cards/generate", "/cards/custom"}:
         return ("card-generation", 10, 60)
+    if path == "/cards/upload-image":
+        return ("card-image-upload", 5, 60)
+    if path == "/client/chat":
+        return ("client-chat", 30, 60)
     return None
 
 

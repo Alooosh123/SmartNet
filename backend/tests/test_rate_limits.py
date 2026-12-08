@@ -30,3 +30,9 @@ def test_rate_limiter_blocks_excess_calls_and_recovers_after_window():
     retry_after = _consume_rate_limit("198.51.100.10", "login", 5, 60, now=5.0)
     assert retry_after == 55
     assert _consume_rate_limit("198.51.100.10", "login", 5, 60, now=60.0) is None
+
+
+def test_additional_sensitive_routes_are_limited():
+    assert _rate_limit_policy("POST", "/cards/custom") == ("card-generation", 10, 60)
+    assert _rate_limit_policy("POST", "/cards/upload-image") == ("card-image-upload", 5, 60)
+    assert _rate_limit_policy("POST", "/client/chat") == ("client-chat", 30, 60)
