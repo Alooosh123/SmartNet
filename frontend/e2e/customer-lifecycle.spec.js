@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 
+const capture = async (page, name) => test.info().attach(name, { body: await page.screenshot({ fullPage: true, animations: "disabled", mask: [page.locator('input[type="password"]')] }), contentType: "image/png" });
+
 const username = "e2e-portal-customer";
 const customerPassword = "SmartNet-customer-password-2026!";
 const png = Buffer.from(
@@ -11,7 +13,9 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   // Customer creates a registration and uploads proof; the receipt must not
   // activate the account or mark payment as verified.
   await page.goto("/");
+  await capture(page, "02-login");
   await page.getByRole("button", { name: "إنشاء اشتراك عميل جديد" }).click();
+  await capture(page, "03-registration");
 
   await page.getByLabel("اسم المستخدم").fill(username);
   await page.getByLabel("كلمة المرور").fill(customerPassword);
@@ -36,6 +40,7 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   await adminPage.getByRole("button", { name: "تسجيل الدخول" }).click();
 
   await expect(adminPage.getByRole("heading", { name: "نظرة عامة" })).toBeVisible();
+  await capture(adminPage, "04-admin");
   await adminPage.getByRole("button", { name: "طلبات الاشتراك" }).click();
   const requestRow = adminPage.getByRole("row").filter({ hasText: username });
   await expect(requestRow).toBeVisible();
@@ -55,6 +60,7 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   });
   await requestRow.getByRole("button", { name: "تأكيد وصول المبلغ" }).click();
   await expect(requestRow.getByRole("button", { name: "اعتماد الاشتراك" })).toBeVisible();
+  await capture(adminPage, "05-payment-reviewed");
   await requestRow.getByRole("button", { name: "اعتماد الاشتراك" }).click();
   await expect(requestRow.getByText("معتمد")).toBeVisible();
 
@@ -69,6 +75,7 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   await page.getByRole("button", { name: "تسجيل الدخول" }).click();
   await expect(page.getByRole("heading", { name: "مرحباً، " + username })).toBeVisible();
   await expect(page.getByRole("button", { name: "كروت الهوت سبوت" })).toBeVisible();
+  await capture(page, "06-customer");
 
   // Generate credentials and download the private PDF via the normal portal UI.
   await page.getByRole("button", { name: "كروت الهوت سبوت" }).click();
@@ -78,12 +85,14 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   await page.getByRole("button", { name: "توليد وتنزيل PDF" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^smartnet_batch_\d+\.pdf$/);
+  await capture(page, "07-card-generation");
 
   // Free-text chat can explain an action, but it must not reboot the router.
   await page.getByRole("button", { name: "المساعد والدعم" }).click();
   await page.getByPlaceholder("اكتب رسالتك هنا...").fill("إعادة تشغيل الراوتر");
   await page.getByRole("button", { name: "إرسال" }).click();
   await expect(page.getByText(/لا أنفذها من رسالة محادثة/)).toBeVisible();
+  await capture(page, "08-chat");
 
   await adminContext.close();
 });
