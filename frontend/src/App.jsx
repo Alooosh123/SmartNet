@@ -5,8 +5,7 @@ import {
   Menu, X, AlertTriangle, Search, Eye, CalendarClock, MessageCircle, LockKeyhole
 } from "lucide-react";
 
-const defaultApiUrl = import.meta.env.DEV ? "http://127.0.0.1:8000" : "";
-const API = (import.meta.env.VITE_API_BASE_URL ?? defaultApiUrl).replace(/\/$/, "");
+const API = (import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? "" : "http://127.0.0.1:8000")).replace(/\/$/, "");
 
 async function api(path, token, options = {}) {
   const headers = new Headers(options.headers || {});

@@ -8,6 +8,10 @@ logger = logging.getLogger(__name__)
 from services.routeros_connection import create_routeros_connection
 
 
+class CardCapacityError(ValueError):
+    """The requested batch cannot fit in the numeric namespace."""
+
+
 class MikroTikService:
     def __init__(self):
         self._demo_users = [
@@ -140,6 +144,12 @@ class MikroTikService:
             alphabet = string.digits
             cards = []
             reserved = set(existing_names)
+            occupied = sum(
+                1 for name in reserved
+                if isinstance(name, str) and len(name) == length and name.isascii() and name.isdigit()
+            )
+            if count > 10 ** length - occupied:
+                raise CardCapacityError("Insufficient unused card numbers. Increase username length.")
             while len(cards) < count:
                 username = "".join(secrets.choice(alphabet) for _ in range(length))
                 if username in reserved:
