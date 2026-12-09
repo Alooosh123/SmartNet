@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     MIKROTIK_READONLY_PORT: int = 8729
     MIKROTIK_TLS_CA_FILE: Optional[str] = None
     MIKROTIK_DEMO_MODE: bool = True
+    # Administrator-assigned, unique private RouterOS IP per subscriber.
+    CLIENT_ROUTER_IPS: dict[str, str] = Field(default_factory=dict)
     SSID: str = "SmartNet-WiFi"
 
     DATABASE_URL: str = "sqlite+aiosqlite:///./smartnet.db"
