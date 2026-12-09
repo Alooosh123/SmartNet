@@ -80,7 +80,13 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   // Generate credentials and download the private PDF via the normal portal UI.
   await page.getByRole("button", { name: "كروت الهوت سبوت" }).click();
   await page.getByLabel("عدد الكروت").fill("2");
-  await page.getByLabel("Profile").selectOption({ label: "1 Day" });
+  await page.getByLabel("Profile", {exact:true}).selectOption({ label: "1 Day" });
+  await page.getByLabel("اسم الفئة", {exact:true}).fill("500 ريال");
+  await page.getByLabel("اسم الفئة في الراوتر").fill("1 Day");
+  await page.getByRole("button",{name:"إضافة فئة"}).click();
+  await expect(page.getByText("500 ريال — 1 Day")).toBeVisible();
+  await page.getByLabel("صورة الكرت").setInputFiles({name:"art.png",mimeType:"image/png",buffer:png});
+  await expect(page.getByAltText("تصميم الكرت")).toBeVisible();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "توليد وتنزيل PDF" }).click();
   const download = await downloadPromise;
@@ -89,6 +95,8 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
 
   // Free-text chat can explain an action, but it must not reboot the router.
   await page.getByRole("button", { name: "المساعد والدعم" }).click();
+  await page.getByRole("button",{name:"كيف أطبع الكروت بتصميم خاص؟"}).click();
+  await expect(page.getByPlaceholder("اكتب رسالتك هنا...")).toHaveValue("كيف أطبع الكروت بتصميم خاص؟");
   await page.getByPlaceholder("اكتب رسالتك هنا...").fill("إعادة تشغيل الراوتر");
   await page.getByRole("button", { name: "إرسال" }).click();
   await expect(page.getByText(/لا أنفذها من رسالة محادثة/)).toBeVisible();

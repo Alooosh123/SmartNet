@@ -81,6 +81,8 @@ async def generate_cards(
         raise HTTPException(status_code=400, detail="طول اسم المستخدم يجب أن يكون بين 4 و 16")
 
     service = service_for_user(current_user)
+    if current_user.get("role") != "admin" and req.card_image and not req.card_image.startswith("data:"):
+        raise HTTPException(400, "ارفع صورة التصميم من جهازك.")
     if req.card_image and _load_card_image(req.card_image) is None:
         raise HTTPException(400, "صورة الكرت غير صالحة.")
     try:
@@ -169,6 +171,8 @@ async def generate_custom_cards(
         raise HTTPException(status_code=400, detail="لم يتم العثور على كروت صالحة")
 
     service = service_for_user(current_user)
+    if current_user.get("role") != "admin" and req.card_image and not req.card_image.startswith("data:"):
+        raise HTTPException(400, "ارفع صورة التصميم من جهازك.")
     if req.card_image and _load_card_image(req.card_image) is None:
         raise HTTPException(400, "صورة الكرت غير صالحة.")
     try:

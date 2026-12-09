@@ -1,4 +1,6 @@
 import re
+import asyncio
+from services.client_router_service import service_for_user
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -154,7 +156,15 @@ async def post_chat_message(
     automation = None
     raw_command = parse_print_cards_command(message)
 
-    if is_reboot_cmd:
+    if message in {"ما حالة الراوتر؟", "ما حالة الراوتر?"}:
+        try:
+            service = service_for_user(current_user)
+            snapshot = await asyncio.to_thread(service.get_status)
+            reply_text = ("وضع المحاكاة — " if service.demo_mode else "قراءة مباشرة من راوتر حسابك — ") + f"الإصدار: {snapshot.get('version', 'غير متاح')}، مدة التشغيل: {snapshot.get('uptime', 'غير متاحة')}، CPU: {snapshot.get('cpu-load', 'غير متاح')}."
+        except Exception:
+            reply_text = "تعذر قراءة راوتر حسابك. افتح صفحة شبكتي والراوتر وتحقق من الربط."
+        result = {"model": "smartnet-router-read-only"}
+    elif is_reboot_cmd:
         if can_reboot:
             reply_text = (
                 "إعادة تشغيل الراوتر تؤثر على جميع المشتركين، لذلك لا أنفذها من رسالة محادثة. "

@@ -305,6 +305,12 @@ def test_full_customer_registration_to_payment_approval_chat_and_card_pdf(smartn
     _approve_manually(client, admin_headers, second)
     second_token = _login(client, "e2e-semi-customer", "E2E-second-password-2026!")
     second_headers = {"Authorization": f"Bearer {second_token}"}
+    category = client.post("/client/network/categories", headers=customer_headers, json={"name":"500 YER","profile":"1 Day"})
+    assert category.status_code == 200, category.text
+    assert len(client.get("/client/network/categories", headers=customer_headers).json()) == 1
+    assert client.get("/client/network/categories", headers=second_headers).json() == []
+    assert client.delete("/client/network/categories/"+category.json()["id"], headers=second_headers).status_code == 404
+    assert client.get("/client/network/router", headers=customer_headers).json()["demo"] is True
     second_batches = client.get("/cards/batches", headers=second_headers)
     assert second_batches.status_code == 200
     assert all(item["id"] != batch["id"] for item in second_batches.json())

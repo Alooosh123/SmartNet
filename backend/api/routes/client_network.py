@@ -4,6 +4,7 @@ import uuid
 import asyncio
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, SecretStr
+from config.settings import settings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from api.dependencies import get_current_user, get_current_cards_user
@@ -78,6 +79,14 @@ async def add_category(payload: CategoryInput, user=Depends(get_current_cards_us
     name, profile = payload.name.strip(), payload.profile.strip()
     if not name or not profile:
         raise HTTPException(400, "أدخل اسم الفئة واسم Profile.")
+    if not settings.MIKROTIK_DEMO_MODE:
+        service = service_for_user(user)
+        try:
+            available = await asyncio.to_thread(service.get_profiles)
+        except Exception:
+            raise HTTPException(503, "تعذر جلب فئات الراوتر.")
+        if profile not in available:
+            raise HTTPException(400, "يجب اختيار Profile موجود على راوتر شبكتك.")
     rows = await categories(user, db)
     if len(rows) >= 50:
         raise HTTPException(400, "الحد الأقصى 50 فئة لكل حساب.")
@@ -93,6 +102,8 @@ async def add_category(payload: CategoryInput, user=Depends(get_current_cards_us
 @router.delete("/categories/{identifier}")
 async def delete_category(identifier: str, user=Depends(get_current_cards_user), db: AsyncSession=Depends(database.get_db)):
     require_client(user)
+    if len(identifier) != 32 or any(ch not in "0123456789abcdef" for ch in identifier):
+        raise HTTPException(404, "الفئة غير موجودة.")
     row = await db.get(models.SystemSetting, category_prefix(user)+identifier)
     if row is None:
         raise HTTPException(404, "الفئة غير موجودة.")

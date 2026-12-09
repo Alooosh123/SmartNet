@@ -43,7 +43,7 @@ def bind_router(user, host, username, password):
         raise HTTPException(503, "تعذر الاتصال عبر API-SSL أو التحقق من الشهادة أو صلاحيات الحساب.")
     with _lock:
         _connections[user["id"]] = (user["username"], address, service)
-    return {"connected": True, "host": address, "profiles": profiles, "status": status}
+    return {"connected": True, "host": address, "profiles": profiles, "status": {key:status.get(key) for key in ("version","uptime","cpu-load","board-name")}}
 
 
 def connection_info(user):
