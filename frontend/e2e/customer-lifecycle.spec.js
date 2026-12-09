@@ -116,3 +116,37 @@ test("ASAAS theme toggle persists on reload", async ({ page }) => {
   await page.getByRole("button", {name:"تفعيل المظهر الفاتح"}).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
+
+test("already signed-in admin sees new registrations without reloading", async ({ browser, page }) => {
+  const adminContext = await browser.newContext();
+  try {
+    const adminPage = await adminContext.newPage();
+    await adminPage.goto("/");
+    await adminPage.getByLabel("اسم المستخدم").fill("e2e-admin");
+    await adminPage.getByLabel("كلمة المرور").fill("SmartNet-E2E-admin-password-2026!");
+    await adminPage.getByRole("button", { name: "تسجيل الدخول" }).click();
+    await expect(adminPage.getByRole("heading", { name: "نظرة عامة" })).toBeVisible();
+    const badge = adminPage.getByTestId("pending-registration-count");
+    await expect(badge).toHaveText(/^\d+$/);
+    const baseline = Number(await badge.innerText());
+    await adminPage.getByRole("button", { name: "طلبات الاشتراك" }).click();
+    await expect(adminPage.getByTestId("registration-sync-status")).toContainText("آخر تحديث");
+    const freshUser = "e2e-live-" + Date.now();
+    await page.goto("/");
+    await page.getByRole("button", {name:"إنشاء اشتراك عميل جديد"}).click();
+    await page.getByLabel("اسم المستخدم").fill(freshUser);
+    await page.getByLabel("كلمة المرور").fill(customerPassword);
+    await page.getByRole("button", {name:"إنشاء طلب الاشتراك"}).click();
+    await expect(page.getByText(/رقم الطلب:/)).toBeVisible();
+    // No refresh, receipt or admin login is needed for a new unpaid request.
+    const row = adminPage.getByRole("row").filter({hasText:freshUser});
+    await expect(row).toBeVisible({timeout:15000});
+    await expect(row.getByText("بانتظار الدفع")).toBeVisible();
+    await expect(badge).toHaveText(String(baseline+1));
+    await page.locator('input[type="file"]').setInputFiles({name:"proof.png",mimeType:"image/png",buffer:png});
+    await expect(row.getByRole("button",{name:"عرض"})).toBeVisible({timeout:15000});
+    await capture(adminPage, "10-live-registration");
+  } finally {
+    await adminContext.close();
+  }
+});
