@@ -150,3 +150,36 @@ test("already signed-in admin sees new registrations without reloading", async (
     await adminContext.close();
   }
 });
+
+test("demo-paid customer can sign in after administrator approves", async ({ browser, page }) => {
+  const customer = "demo-approval-" + Date.now();
+  const adminContext = await browser.newContext();
+  try {
+    await page.goto("/");
+    await page.getByRole("button", {name:"إنشاء اشتراك عميل جديد"}).click();
+    await page.getByLabel("اسم المستخدم").fill(customer);
+    await page.getByLabel("كلمة المرور").fill(customerPassword);
+    await page.getByRole("button",{name:"إنشاء طلب الاشتراك"}).click();
+    await page.getByRole("button",{name:/تأكيد دفع تجريبي/}).click();
+    await expect(page.getByText("تم تسجيل الدفع التجريبي، والطلب بانتظار اعتماد الإدارة.")).toBeVisible();
+    const admin = await adminContext.newPage();
+    await admin.goto("/");
+    await admin.getByLabel("اسم المستخدم").fill("e2e-admin");
+    await admin.getByLabel("كلمة المرور").fill("SmartNet-E2E-admin-password-2026!");
+    await admin.getByRole("button",{name:"تسجيل الدخول"}).click();
+    await admin.getByRole("button",{name:"طلبات الاشتراك"}).click();
+    const row = admin.getByRole("row").filter({hasText:customer});
+    await expect(row.getByText("دفع تجريبي")).toBeVisible();
+    admin.on("dialog", d => d.accept());
+    await row.getByRole("button",{name:"اعتماد الاشتراك"}).click();
+    await expect(row.getByText("معتمد")).toBeVisible();
+    await page.getByRole("button",{name:"تحديث حالة الطلب"}).click();
+    await page.getByRole("button",{name:"العودة لتسجيل الدخول",exact:true}).click();
+    await page.getByLabel("اسم المستخدم").fill(customer);
+    await page.getByLabel("كلمة المرور").fill(customerPassword);
+    await page.getByRole("button",{name:"تسجيل الدخول"}).click();
+    await expect(page.getByRole("heading",{name:"مرحباً، "+customer})).toBeVisible();
+  } finally {
+    await adminContext.close();
+  }
+});

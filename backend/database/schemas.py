@@ -56,6 +56,8 @@ class RegistrationResponse(BaseModel):
     price: Optional[int] = 20
     currency: str = "USD"
     paid: bool
+    demo_payment: bool = False
+    activation_allowed: bool = False
     payment_ref: Optional[str] = None
     payment_verified_amount: Optional[Decimal] = None
     payment_verified_currency: Optional[str] = None

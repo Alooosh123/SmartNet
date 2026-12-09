@@ -155,6 +155,8 @@ async def lifespan(app: FastAPI):
         finally:
             stop_event.set()
             await asyncio.gather(agent_task, observer_task, return_exceptions=True)
+            # Close pooled connections while the application's event loop is still alive.
+            await engine.dispose()
 
 
 app = FastAPI(title="SmartNet API", version="1.1.0", lifespan=lifespan)

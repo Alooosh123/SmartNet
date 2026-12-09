@@ -35,6 +35,19 @@ def _require_registration_token(registration: models.RegistrationRequest, token:
         raise HTTPException(status_code=401, detail="رمز الوصول إلى طلب التسجيل غير صحيح")
 
 
+def _is_demo_payment(reg: models.RegistrationRequest) -> bool:
+    """Recognize the demo endpoint's reserved reference without treating it as real funds."""
+    return bool(reg.paid and reg.payment_ref == f"demo-{reg.id}" and not reg.payment_verified_by)
+
+
+def _demo_activation_allowed(reg: models.RegistrationRequest) -> bool:
+    return (
+        settings.ENVIRONMENT.lower() == "development"
+        and settings.PAYMENT_DEMO_MODE
+        and _is_demo_payment(reg)
+    )
+
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
@@ -280,7 +293,7 @@ async def register_user(payload: RegistrationCreate, db: AsyncSession = Depends(
     return {
         "payment_required": bool(payment_url),
         "payment_url": payment_url,
-        "payment_demo_available": bool(settings.PAYMENT_DEMO_MODE and settings.ENVIRONMENT.lower() != "production"),
+        "payment_demo_available": bool(settings.PAYMENT_DEMO_MODE and settings.ENVIRONMENT.lower() == "development"),
         "registration_id": reg.id,
         "registration_token": registration_token,
         "plan": plan_key,
@@ -289,7 +302,7 @@ async def register_user(payload: RegistrationCreate, db: AsyncSession = Depends(
         "message": (
             f"تم إنشاء طلب الاشتراك في باقة ({plan_info['name']} - ${plan_info['price']}). أكمل الدفع عبر البوابة المحددة."
             if payment_url else
-            ("تم إنشاء الطلب. يمكنك إكمال الدفع التجريبي في بيئة التطوير." if settings.PAYMENT_DEMO_MODE and settings.ENVIRONMENT.lower() != "production" else "تم إنشاء الطلب. حوّل المبلغ عبر قناة الدفع المتفق عليها ثم ارفع صورة الحوالة لمراجعتها من الإدارة.")
+            ("تم إنشاء الطلب. يمكنك إكمال الدفع التجريبي في بيئة التطوير." if settings.PAYMENT_DEMO_MODE and settings.ENVIRONMENT.lower() == "development" else "تم إنشاء الطلب. حوّل المبلغ عبر قناة الدفع المتفق عليها ثم ارفع صورة الحوالة لمراجعتها من الإدارة.")
         )
     }
 
@@ -320,6 +333,12 @@ async def list_registrations(db: AsyncSession = Depends(database.get_db), curren
             "price": reg.price or 20,
             "paid": reg.paid,
             "payment_ref": reg.payment_ref,
+            "payment_verified_by": reg.payment_verified_by,
+            "demo_payment": _is_demo_payment(reg),
+            "activation_allowed": bool(reg.paid and (
+                _demo_activation_allowed(reg) if _is_demo_payment(reg)
+                else settings.PAYMENT_PROVIDER_MODE != "manual" or reg.payment_verified_by
+            )),
             "receipt_image": f"/auth/registrations/{reg.id}/receipt" if reg.receipt_image else None,
             "processed": reg.processed,
             "payment_message": payment_message,
@@ -348,8 +367,10 @@ async def verify_manual_payment(
         raise HTTPException(status_code=404, detail="طلب التسجيل غير موجود")
     if reg.processed:
         raise HTTPException(status_code=409, detail="تم اعتماد هذا الطلب مسبقاً")
-    if reg.paid:
-        raise HTTPException(status_code=409, detail="تم تسجيل الدفع لهذا الطلب مسبقاً")
+    if reg.paid and reg.payment_verified_by:
+        raise HTTPException(status_code=409, detail="تم توثيق الدفع لهذا الطلب مسبقاً")
+    if payload.payment_reference.strip().lower().startswith("demo-"):
+        raise HTTPException(status_code=400, detail="مرجع الدفع التجريبي غير صالح لتوثيق حوالة حقيقية.")
 
     expected_amount = Decimal(str(reg.price or 0)).quantize(Decimal("0.01"))
     submitted_amount = payload.amount.quantize(Decimal("0.01"))
@@ -580,7 +601,10 @@ async def approve_registration(
         raise HTTPException(status_code=400, detail="تمت معالجة هذا الطلب مسبقاً")
     if not reg.paid:
         raise HTTPException(status_code=400, detail="لا يمكن تفعيل المشترك قبل تأكيد الدفع")
-    if settings.PAYMENT_PROVIDER_MODE == "manual" and not reg.payment_verified_by:
+    demo_payment = _is_demo_payment(reg)
+    if demo_payment and not _demo_activation_allowed(reg):
+        raise HTTPException(status_code=409, detail="الدفع التجريبي غير صالح للتفعيل خارج وضع التطوير التجريبي. وثّق حوالة حقيقية أولاً.")
+    if settings.PAYMENT_PROVIDER_MODE == "manual" and not reg.payment_verified_by and not _demo_activation_allowed(reg):
         raise HTTPException(status_code=409, detail="يجب توثيق مرجع الحوالة والمبلغ والعملة قبل اعتماد الاشتراك.")
 
     plan_key = reg.plan or "monthly"
@@ -627,7 +651,7 @@ async def approve_registration(
     db.add(models.AuditLog(
         action="approve_registration",
         performed_by=getattr(current_admin, 'username', 'admin'),
-        details=f"Approved registration #{reg_id} for {reg.username} (Plan: {plan_info['name']}, {actual_days} days)"
+        details=f"Approved registration #{reg_id} for {reg.username} (Plan: {plan_info['name']}, {actual_days} days; payment={'demo' if demo_payment else 'real'})"
     ))
     await db.commit()
     await db.refresh(client)
@@ -648,7 +672,7 @@ async def demo_pay_registration(
     db: AsyncSession = Depends(database.get_db),
 ):
     """Local-only demonstration payment; never activates an account by itself."""
-    if not settings.PAYMENT_DEMO_MODE or settings.ENVIRONMENT.lower() == "production":
+    if not settings.PAYMENT_DEMO_MODE or settings.ENVIRONMENT.lower() != "development":
         raise HTTPException(status_code=404, detail="الدفع التجريبي غير متاح")
 
     result = await db.execute(select(models.RegistrationRequest).where(models.RegistrationRequest.id == reg_id))
@@ -659,6 +683,10 @@ async def demo_pay_registration(
     if reg.processed:
         raise HTTPException(status_code=409, detail="تمت معالجة هذا الطلب مسبقاً")
 
+    if reg.paid:
+        if _is_demo_payment(reg):
+            return {"ok": True, "paid": True, "processed": False, "message": "تم تسجيل الدفع التجريبي مسبقاً."}
+        raise HTTPException(status_code=409, detail="لا يمكن استبدال دفعة مسجلة بدفع تجريبي.")
     reg.paid = True
     reg.payment_ref = f"demo-{reg.id}"
     db.add(models.AuditLog(
@@ -764,6 +792,7 @@ async def registration_status(
         "price": reg.price or plan_info["price"],
         "plan_name": plan_info["name"],
         "paid": reg.paid,
+        "demo_payment": _is_demo_payment(reg),
         "processed": reg.processed,
         "payment_ref": reg.payment_ref,
         "receipt_uploaded": bool(reg.receipt_image),
