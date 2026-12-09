@@ -85,7 +85,7 @@ function Registration({ onBack }) {
       });
       setStatus(data);
       setMessage(data.processed ? "تم اعتماد الاشتراك. يمكنك الآن تسجيل الدخول." :
-        data.paid ? "تم تسجيل الدفع، والطلب بانتظار اعتماد الإدارة." :
+        data.paid ? (data.demo_payment ? "تم تسجيل الدفع التجريبي، والطلب بانتظار اعتماد الإدارة." : "تم تسجيل الدفع، والطلب بانتظار اعتماد الإدارة.") :
         data.receipt_uploaded ? "تم رفع الإيصال، والطلب بانتظار المراجعة." : "الطلب بانتظار إكمال الدفع.");
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -144,7 +144,7 @@ function Registration({ onBack }) {
       {!request.payment_url && !request.payment_demo_available && <p className="muted">حوّل المبلغ عبر قناة الدفع المتفق عليها، ثم ارفع صورة الحوالة. ستراجع الإدارة وصول المبلغ قبل تفعيل الحساب.</p>}
       <label>رفع صورة الحوالة (JPG / PNG / WEBP)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadReceipt} disabled={busy}/></label>
       <button className="secondary full" onClick={checkStatus} disabled={busy}><RefreshCw size={16}/> تحديث حالة الطلب</button>
-      {status && <div className="registration-info"><b>حالة الطلب</b><span>الدفع: {status.paid ? "مسجل كمدفوع" : "غير مؤكد"}</span><span>المعالجة: {status.processed ? "تم الاعتماد" : "بانتظار الإدارة"}</span></div>}
+      {status && <div className="registration-info"><b>حالة الطلب</b><span>الدفع: {status.demo_payment ? "دفع تجريبي" : status.paid ? "مسجل كمدفوع" : "غير مؤكد"}</span><span>المعالجة: {status.processed ? "تم الاعتماد" : "بانتظار الإدارة"}</span></div>}
       <p className="muted">{message}</p>
       {status?.processed && <button className="primary full" onClick={onBack}>العودة لتسجيل الدخول</button>}
     </div>}
@@ -652,7 +652,7 @@ function App() {
         {isAdmin && page==="payments" && <section className="page-section">
           <div className="section-intro"><div><h2>طلبات الاشتراك والدفع</h2><p className="muted">راجع إشعار الدفع أو صورة الحوالة قبل اعتماد حساب العميل.</p><p className="muted" role="status" data-testid="registration-sync-status">{registrationUpdatedAt ? "آخر تحديث: " + registrationUpdatedAt.toLocaleTimeString("ar") : registrationLoading ? "جارٍ جلب الطلبات..." : "لم يتم جلب الطلبات بعد"}</p></div><button type="button" className="secondary" onClick={()=>void refreshRegistrations({force:true})} disabled={registrationLoading}><RefreshCw size={16} className={registrationLoading?"spin":""}/> تحديث الطلبات</button></div>
           {registrationError && <div className="alert error" role="alert"><AlertTriangle size={17}/>{registrationError}{registrationUpdatedAt && " — البيانات المعروضة من آخر تحديث ناجح."}</div>}
-          <div className="alert warning"><AlertTriangle size={18}/> رفع صورة الحوالة لا يؤكد الدفع تلقائياً. تحقق من التحويل في حسابك أو بوابة الدفع قبل الموافقة.</div>
+          <div className="alert warning"><AlertTriangle size={18}/> رفع صورة الحوالة لا يؤكد الدفع تلقائياً. تحقق من التحويل في حسابك أو بوابة الدفع قبل الموافقة. الدفع التجريبي صالح للاختبار المحلي فقط.</div>
           <div className="panel glass">
             <div className="panel-head"><h3>مطابقة الحوالات وكشوف الحساب</h3><span className="muted">الإجمالي الموثق: {paymentReconciliation?.verified_total||"0.00"} USD</span></div>
             <p className="muted">ارفع كشف CSV موحداً يحتوي الأعمدة reference,amount,currency,status. المطابقة للعرض فقط ولا تؤكد دفعاً أو تفعّل اشتراكاً.</p>
@@ -674,10 +674,11 @@ function App() {
               <small className="muted">SHA256: {statementResult.statement_sha256}</small>
             </div>}
           </div>
-          <div className="panel glass"><div className="table-wrap"><table><thead><tr><th>رقم الطلب</th><th>المستخدم</th><th>الباقة</th><th>المبلغ</th><th>الدفع</th><th>الحوالة</th><th>الإجراء</th></tr></thead><tbody>{registrations.map(r=><tr key={r.id}><td>#{r.id}</td><td className="mono">{r.username}</td><td>{r.plan}</td><td>{r.price} USD</td><td><span className={r.paid?"status-pill good":"status-pill warn"}>{r.paid?"مسجل كمدفوع":"بانتظار الدفع"}</span></td><td>{r.receipt_image?<button className="table-action" onClick={()=>downloadReceipt(r.id)}><Eye size={15}/> عرض</button>:"—"}</td><td><div className="row-actions">
-            {!r.processed&&!r.paid&&<button className="table-action" onClick={()=>verifyManualPayment(r)}>تأكيد وصول المبلغ</button>}
-            {!r.processed&&r.paid&&<button className="approve-btn" onClick={()=>{if(window.confirm("تفعيل حساب العميل الآن؟")) action(()=>api(`/auth/registrations/${r.id}/approve`,token,{method:"POST"}),"تم اعتماد الاشتراك.")}}><CheckCircle2 size={15}/> اعتماد الاشتراك</button>}
+          <div className="panel glass"><div className="table-wrap"><table><thead><tr><th>رقم الطلب</th><th>المستخدم</th><th>الباقة</th><th>المبلغ</th><th>الدفع</th><th>الحوالة</th><th>الإجراء</th></tr></thead><tbody>{registrations.map(r=><tr key={r.id}><td>#{r.id}</td><td className="mono">{r.username}</td><td>{r.plan}</td><td>{r.price} USD</td><td><span className={r.paid?"status-pill good":"status-pill warn"}>{r.demo_payment?"دفع تجريبي":r.paid?"مسجل كمدفوع":"بانتظار الدفع"}</span></td><td>{r.receipt_image?<button className="table-action" onClick={()=>downloadReceipt(r.id)}><Eye size={15}/> عرض</button>:"—"}</td><td><div className="row-actions">
+            {!r.processed&&(!r.paid||!r.activation_allowed)&&<button className="table-action" onClick={()=>verifyManualPayment(r)}>تأكيد وصول المبلغ</button>}
+            {!r.processed&&r.activation_allowed&&<button className="approve-btn" onClick={()=>{if(window.confirm(r.demo_payment?"تفعيل حساب العميل في البيئة التجريبية؟ لا يمثل ذلك دفعاً حقيقياً.":"تفعيل حساب العميل الآن؟")) action(()=>api(`/auth/registrations/${r.id}/approve`,token,{method:"POST"}),"تم اعتماد الاشتراك.")}}><CheckCircle2 size={15}/> اعتماد الاشتراك</button>}
             {r.processed&&<span className="muted">معتمد</span>}
+            {!r.processed&&r.paid&&!r.activation_allowed&&<span className="muted">يتطلب توثيق دفع حقيقي</span>}
           </div></td></tr>)}</tbody></table></div>{!registrations.length&&<Empty text={registrationError?"تعذر التأكد من وجود الطلبات.":registrationUpdatedAt?"لا توجد طلبات تسجيل حالياً.":"جارٍ تحميل طلبات الاشتراك..."}/>}</div>
         </section>}
         <footer className="footer"><span>SmartNet v1.1.0</span><span>لوحة إدارة الشبكة</span></footer>

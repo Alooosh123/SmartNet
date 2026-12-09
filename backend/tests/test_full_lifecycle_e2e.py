@@ -324,3 +324,38 @@ def test_full_customer_registration_to_payment_approval_chat_and_card_pdf(smartn
     assert client.get("/cards/batches", headers=monthly_headers).status_code == 403
     assert client.post("/mikrotik/reboot", headers=monthly_headers).status_code == 403
     assert client.get("/mikrotik/users", headers=monthly_headers).status_code == 403
+
+
+def test_demo_payment_requires_admin_and_activates_only_in_development(smartnet_e2e, monkeypatch):
+    from app import _RATE_LIMIT_BUCKETS
+    _RATE_LIMIT_BUCKETS.clear()
+    client = smartnet_e2e["client"]
+    monkeypatch.setattr(settings, "PAYMENT_DEMO_MODE", True)
+    admin_headers = {"Authorization": "Bearer " + _login(client, "e2e-admin", "E2E-admin-password-2026!")}
+    password = "Local-demo-customer-password-2026!"
+    response = client.post("/auth/register", json={"username": "demo-approval-customer", "password": password, "plan": "annual"})
+    assert response.status_code == 200, response.text
+    reg = response.json()
+    reg_id = reg["registration_id"]
+    path = f"/auth/registrations/{reg_id}"
+    owner = {"X-Registration-Token": reg["registration_token"]}
+    assert client.post(path + "/demo-pay", headers=owner).status_code == 200
+    assert client.post(path + "/demo-pay", headers=owner).status_code == 200
+    assert client.post(path + "/approve").status_code == 401
+    assert client.post("/auth/login", data={"username": "demo-approval-customer", "password": password}).status_code == 401
+    row = next(r for r in client.get("/auth/registrations", headers=admin_headers).json() if r["id"] == reg_id)
+    assert row["demo_payment"] is True and row["activation_allowed"] is True
+    assert row["payment_verified_by"] is None
+    assert client.get("/auth/reconciliation/report", headers=admin_headers).json()["verified_count"] == 0
+    monkeypatch.setattr(settings, "PAYMENT_DEMO_MODE", False)
+    assert client.post(path + "/approve", headers=admin_headers).status_code == 409
+    monkeypatch.setattr(settings, "PAYMENT_DEMO_MODE", True)
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    assert client.post(path + "/approve", headers=admin_headers).status_code == 409
+    assert client.post(path + "/demo-pay", headers=owner).status_code == 404
+    monkeypatch.setattr(settings, "ENVIRONMENT", "development")
+    approved = client.post(path + "/approve", headers=admin_headers)
+    assert approved.status_code == 200, approved.text
+    assert client.get(path + "/status", headers=owner).json()["processed"] is True
+    assert _login(client, "demo-approval-customer", password)
+    _RATE_LIMIT_BUCKETS.clear()

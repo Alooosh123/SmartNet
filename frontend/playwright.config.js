@@ -32,7 +32,7 @@ export default defineConfig({
         DASHBOARD_USERNAME: "e2e-admin",
         DASHBOARD_PASSWORD: "SmartNet-E2E-admin-password-2026!",
         PAYMENT_PROVIDER_MODE: "manual",
-        PAYMENT_DEMO_MODE: "false",
+        PAYMENT_DEMO_MODE: "true",
         MIKROTIK_DEMO_MODE: "true",
         OPENAI_API_KEY: "",
         CORS_ORIGINS: "[\"http://127.0.0.1:5173\"]",
