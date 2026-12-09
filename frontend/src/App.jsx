@@ -1,5 +1,5 @@
 import assistantAvatar from "./asaas-ui/assets/assistant/face-smile.webp";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, Wifi, Users, CreditCard, Layers3, LogOut, RefreshCw,
   Router, ShieldCheck, FileDown, Plus, Power, CheckCircle2, XCircle,
@@ -70,7 +70,7 @@ function Registration({ onBack }) {
         body: JSON.stringify({ username, password, plan }),
       });
       setRequest(data);
-      setMessage(data.message || "تم إنشاء طلب الاشتراك.");
+      setMessage((data.message || "تم إنشاء طلب الاشتراك.") + " أُرسل طلبك إلى لوحة الإدارة للمراجعة.");
       if (data.payment_url) window.open(data.payment_url, "_blank", "noopener");
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -217,6 +217,10 @@ function App() {
   const [batches, setBatches] = useState([]);
   const [clients, setClients] = useState([]);
   const [registrations, setRegistrations] = useState([]);
+  const [registrationLoading, setRegistrationLoading] = useState(false);
+  const [registrationError, setRegistrationError] = useState("");
+  const [registrationUpdatedAt, setRegistrationUpdatedAt] = useState(null);
+  const registrationRequest = useRef(null);
   const [networkActionRequests, setNetworkActionRequests] = useState([]);
   const [networkObservations, setNetworkObservations] = useState([]);
   const [paymentReconciliation, setPaymentReconciliation] = useState(null);
@@ -234,23 +238,79 @@ function App() {
   const [generating, setGenerating] = useState(false);
 
   const logout = useCallback(() => {
+    registrationRequest.current?.abort();
+    registrationRequest.current = null;
+    setRegistrations([]);
+    setRegistrationUpdatedAt(null);
+    setRegistrationError("");
+    setRegistrationLoading(false);
     sessionStorage.removeItem("smartnet_token");
     sessionStorage.removeItem("smartnet_user");
     sessionStorage.removeItem("smartnet_role");
     setToken(""); setUsername(""); setRole("");
   }, []);
 
+  // Registration review must not depend on RouterOS, reports or other dashboard calls.
+  const refreshRegistrations = useCallback(async ({ force = false } = {}) => {
+    if (!token || role !== "admin") return;
+    if (registrationRequest.current && !force) return;
+    registrationRequest.current?.abort();
+    const controller = new AbortController();
+    registrationRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    setRegistrationLoading(true);
+    try {
+      const rows = await api("/auth/registrations", token, {
+        cache: "no-store", signal: controller.signal,
+      });
+      if (!Array.isArray(rows)) throw new Error("Invalid registrations response");
+      if (registrationRequest.current !== controller || controller.signal.aborted) return;
+      setRegistrations(rows);
+      setRegistrationUpdatedAt(new Date());
+      setRegistrationError("");
+    } catch (err) {
+      if (registrationRequest.current === controller) {
+        setRegistrationError(controller.signal.aborted ? "انتهت مهلة جلب الطلبات. ستتم إعادة المحاولة تلقائياً." : "تعذر جلب طلبات الاشتراك. تحقق من الاتصال أو أعد تسجيل الدخول.");
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (registrationRequest.current === controller) {
+        registrationRequest.current = null;
+        setRegistrationLoading(false);
+      }
+    }
+  }, [token, role]);
+
+  useEffect(() => {
+    setRegistrations([]);
+    setRegistrationUpdatedAt(null);
+    setRegistrationError("");
+    setRegistrationLoading(false);
+    if (!token || role !== "admin") return;
+    const refresh = () => { void refreshRegistrations(); };
+    const timer = window.setInterval(refresh, 5000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      registrationRequest.current?.abort();
+      registrationRequest.current = null;
+    };
+  }, [token, role, refreshRegistrations]);
+
   const loadAll = useCallback(async () => {
     if (!token || !role) return;
     setBusy(true); setError("");
     if (role === "admin") {
+      void refreshRegistrations({ force: true });
       const results = await Promise.allSettled([
         api("/api/health/ready", token),
         api("/mikrotik/status", token),
         api("/mikrotik/users", token),
         api("/cards/batches", token),
         api("/auth/clients", token),
-        api("/auth/registrations", token),
         api("/mikrotik/action-requests", token),
         api("/mikrotik/observations", token),
         api("/auth/reconciliation/report", token),
@@ -260,10 +320,9 @@ function App() {
       if (results[2].status === "fulfilled") setUsers(results[2].value);
       if (results[3].status === "fulfilled") setBatches(results[3].value);
       if (results[4].status === "fulfilled") setClients(results[4].value);
-      if (results[5].status === "fulfilled") setRegistrations(results[5].value);
-      if (results[6].status === "fulfilled") setNetworkActionRequests(results[6].value);
-      if (results[7].status === "fulfilled") setNetworkObservations(results[7].value);
-      if (results[8].status === "fulfilled") setPaymentReconciliation(results[8].value);
+      if (results[5].status === "fulfilled") setNetworkActionRequests(results[5].value);
+      if (results[6].status === "fulfilled") setNetworkObservations(results[6].value);
+      if (results[7].status === "fulfilled") setPaymentReconciliation(results[7].value);
       const failed = results.filter(x => x.status === "rejected");
       if (failed.length) setError(failed.map(x => x.reason?.message).join(" — "));
     } else {
@@ -288,13 +347,13 @@ function App() {
       if (results[1].status === "fulfilled") setChatQuota(results[1].value);
       if (results[2].status === "fulfilled") setChatMessages(results[2].value);
       if (results[3].status === "fulfilled") setRouter(results[3].value);
-      setHealth(null); setUsers([]); setBatches([]); setClients([]); setRegistrations([]);
+      setHealth(null); setUsers([]); setClients([]);
       setNetworkActionRequests([]); setNetworkObservations([]); setPaymentReconciliation(null);
       const failed = results.filter(x => x.status === "rejected");
       if (failed.length) setError(failed.map(x => x.reason?.message).join(" — "));
     }
     setBusy(false);
-  }, [token, role, username]);
+  }, [token, role, username, refreshRegistrations]);
 
   useEffect(() => { if (token) loadAll(); }, [token, loadAll]);
   useEffect(() => { if (!notice) return; const id = setTimeout(()=>setNotice(""), 4500); return ()=>clearTimeout(id); }, [notice]);
@@ -474,7 +533,7 @@ function App() {
     <aside className={`sidebar ${mobileNav ? "open" : ""}`}>
       <div className="sidebar-brand"><BrandMark small/><div><b>SmartNet</b><small>Network Console</small></div><button className="icon-btn mobile-close" aria-label="إغلاق القائمة" onClick={()=>setMobileNav(false)}><X/></button></div>
       <div className="nav-label">{isAdmin ? "الإدارة" : "حساب المشترك"}</div>
-      <nav>{navItems.map(item=><button key={item.id} className={page===item.id?"nav-item active":"nav-item"} onClick={()=>{setPage(item.id);setMobileNav(false);}}><item.icon size={18}/><span>{item.label}</span></button>)}</nav>
+      <nav>{navItems.map(item=><button key={item.id} aria-label={item.label} className={page===item.id?"nav-item active":"nav-item"} onClick={()=>{setPage(item.id);setMobileNav(false);if(isAdmin && item.id==="payments") void refreshRegistrations();}}><item.icon size={18}/><span>{item.label}</span>{isAdmin && item.id==="payments" && <span className="registration-count" data-testid="pending-registration-count" aria-hidden="true">{registrationUpdatedAt ? pending : "—"}</span>}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="secure-note"><ShieldCheck size={17}/><span>اتصال محمي<br/><small>{isAdmin ? "صلاحيات المدير" : "حساب المشترك"}</small></span></div>
         <button className="nav-item" onClick={changePassword}><LockKeyhole size={18}/>تغيير كلمة المرور</button>
@@ -496,7 +555,7 @@ function App() {
             <Stat icon={Users} label="المشتركون النشطون" value={activeClients} note={`إجمالي ${clients.length} مشترك`}/>
             <Stat icon={Wifi} label="المستخدمون المتصلون" value={users.length} note="جلسات Hotspot الحالية"/>
             <Stat icon={Layers3} label="دفعات الكروت" value={batches.length} note="دفعات محفوظة"/>
-            <Stat icon={CreditCard} label="طلبات بانتظار المراجعة" value={pending} note="تحتاج قرار الإدارة"/>
+            <Stat icon={CreditCard} label="طلبات بانتظار المراجعة" value={registrationUpdatedAt ? pending : "—"} note={registrationError ? "تعذر التحديث" : "تحتاج قرار الإدارة"}/>
           </div>
           <div className="two-col">
             <div className="panel glass"><div className="panel-head"><h3><Router size={18}/> حالة الراوتر</h3><span className="muted">{router?.version || "—"}</span></div>
@@ -590,8 +649,9 @@ function App() {
           <div className="section-intro"><div><h2>المشتركون</h2><p className="muted">عرض حسابات العملاء ومدد صلاحيتها وإدارتها.</p></div><div className="search-box"><Search size={17}/><input placeholder="ابحث باسم المستخدم" value={search} onChange={e=>setSearch(e.target.value)}/></div></div>
           <div className="panel glass"><div className="table-wrap"><table><thead><tr><th>المستخدم</th><th>الباقة</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>إجراءات</th></tr></thead><tbody>{filteredClients.map(c=><tr key={c.id}><td className="mono">{c.username}</td><td><span className="plan-tag">{c.plan||"شهري"}</span></td><td><span className={c.is_active?"status-pill good":"status-pill warn"}>{c.is_active?"نشط":"معطل"}</span></td><td>{c.subscription_expires?new Date(c.subscription_expires).toLocaleString("ar"): "غير محدد"}</td><td><div className="row-actions"><button className="table-action" onClick={()=>{const days=window.prompt("عدد أيام التمديد؟","30");if(days && Number(days)>0) action(()=>api(`/auth/clients/${c.id}/extend?days=${Number(days)}`,token,{method:"POST"}),"تم تمديد الاشتراك.");}}>تمديد</button><button className="table-action danger" onClick={()=>{if(window.confirm("تعطيل هذا المشترك؟")) action(()=>api(`/auth/clients/${c.id}/deactivate`,token,{method:"POST"}),"تم تعطيل المشترك.");}}>تعطيل</button></div></td></tr>)}</tbody></table></div>{!filteredClients.length&&<Empty text="لا توجد نتائج مطابقة."/>}</div>
         </section>}
-        {page==="payments" && <section className="page-section">
-          <div className="section-intro"><div><h2>طلبات الاشتراك والدفع</h2><p className="muted">راجع إشعار الدفع أو صورة الحوالة قبل اعتماد حساب العميل.</p></div></div>
+        {isAdmin && page==="payments" && <section className="page-section">
+          <div className="section-intro"><div><h2>طلبات الاشتراك والدفع</h2><p className="muted">راجع إشعار الدفع أو صورة الحوالة قبل اعتماد حساب العميل.</p><p className="muted" role="status" data-testid="registration-sync-status">{registrationUpdatedAt ? "آخر تحديث: " + registrationUpdatedAt.toLocaleTimeString("ar") : registrationLoading ? "جارٍ جلب الطلبات..." : "لم يتم جلب الطلبات بعد"}</p></div><button type="button" className="secondary" onClick={()=>void refreshRegistrations({force:true})} disabled={registrationLoading}><RefreshCw size={16} className={registrationLoading?"spin":""}/> تحديث الطلبات</button></div>
+          {registrationError && <div className="alert error" role="alert"><AlertTriangle size={17}/>{registrationError}{registrationUpdatedAt && " — البيانات المعروضة من آخر تحديث ناجح."}</div>}
           <div className="alert warning"><AlertTriangle size={18}/> رفع صورة الحوالة لا يؤكد الدفع تلقائياً. تحقق من التحويل في حسابك أو بوابة الدفع قبل الموافقة.</div>
           <div className="panel glass">
             <div className="panel-head"><h3>مطابقة الحوالات وكشوف الحساب</h3><span className="muted">الإجمالي الموثق: {paymentReconciliation?.verified_total||"0.00"} USD</span></div>
@@ -618,7 +678,7 @@ function App() {
             {!r.processed&&!r.paid&&<button className="table-action" onClick={()=>verifyManualPayment(r)}>تأكيد وصول المبلغ</button>}
             {!r.processed&&r.paid&&<button className="approve-btn" onClick={()=>{if(window.confirm("تفعيل حساب العميل الآن؟")) action(()=>api(`/auth/registrations/${r.id}/approve`,token,{method:"POST"}),"تم اعتماد الاشتراك.")}}><CheckCircle2 size={15}/> اعتماد الاشتراك</button>}
             {r.processed&&<span className="muted">معتمد</span>}
-          </div></td></tr>)}</tbody></table></div>{!registrations.length&&<Empty text="لا توجد طلبات تسجيل حالياً."/>}</div>
+          </div></td></tr>)}</tbody></table></div>{!registrations.length&&<Empty text={registrationError?"تعذر التأكد من وجود الطلبات.":registrationUpdatedAt?"لا توجد طلبات تسجيل حالياً.":"جارٍ تحميل طلبات الاشتراك..."}/>}</div>
         </section>}
         <footer className="footer"><span>SmartNet v1.1.0</span><span>لوحة إدارة الشبكة</span></footer>
       </div>

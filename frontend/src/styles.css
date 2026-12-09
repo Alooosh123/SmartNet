@@ -155,3 +155,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .chat-avatar{background:var(--glass-tint-strong);border:1px solid var(--glass-rim);color:var(--text)}
 @media(max-width:520px){.topbar-actions{gap:6px}.theme-toggle span{display:none}.theme-toggle{padding:6px 10px}.login-card .form-stack{margin-top:16px;gap:10px}.topbar-title{min-width:0}.topbar-title h1{overflow-wrap:anywhere}.stat-card{min-width:0}.stat-card strong{overflow-wrap:anywhere}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Registration review counter: visible on both ASAAS themes. */
+.registration-count{margin-inline-start:auto;min-width:26px;text-align:center;padding:2px 7px;border-radius:999px;background:var(--accent-fill);color:var(--brand-ink);font-variant-numeric:tabular-nums;font-weight:700;font-size:12px}
