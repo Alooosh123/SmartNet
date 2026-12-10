@@ -11,7 +11,7 @@ class PDFService:
         self.output_dir = Path(__file__).resolve().parent.parent / 'uploads' / 'pdfs'
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
-    def generate_cards_pdf(self, batch_id: int, cards: list, hide_password: bool = False, profile: str = "1day", card_image: str = None) -> str:
+    def generate_cards_pdf(self, batch_id: int, cards: list, hide_password: bool = False, profile: str = "1day", card_image: str = None, card_layout=None) -> str:
         filename = self.output_dir / f"batch_{batch_id}.pdf"
         
         batch_info = {
@@ -20,6 +20,7 @@ class PDFService:
             "profile": profile,
             "hide_password": hide_password,
             "card_image": card_image,
+            "card_layout": card_layout.model_dump() if card_layout else None,
         }
 
         try:
@@ -28,6 +29,8 @@ class PDFService:
                 f.write(pdf_bytes)
             return str(filename)
         except Exception as e:
+            if card_image:
+                raise
             # Fallback simple generator if needed
             from reportlab.pdfgen import canvas
             from reportlab.lib.pagesizes import A4

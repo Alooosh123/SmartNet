@@ -5,6 +5,7 @@ from reportlab.lib import colors
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
+from reportlab.lib.utils import ImageReader
 from PIL import Image as PILImage
 from typing import List, Dict, Any
 
@@ -142,6 +143,28 @@ def _draw_card(
     """Draw a single voucher card at position (x, y) — lower-left corner."""
     w, h = CARD_W, CARD_H
 
+    if batch_info.get("_card_image_buf"):
+        # Fit the entire uploaded card, preserve aspect ratio, and overlay only the credentials.
+        image = ImageReader(batch_info["_card_image_buf"])
+        iw, ih = image.getSize()
+        scale = min(w / iw, h / ih)
+        dw, dh = iw * scale, ih * scale
+        dx, dy = x + (w-dw)/2, y + (h-dh)/2
+        c.drawImage(image, dx, dy, width=dw, height=dh, mask="auto")
+        layout = batch_info.get("card_layout") or {}
+        for field, value, default_y in (("user", card["username"], .70), ("pass", card["password"], .84)):
+            if field == "pass" and batch_info.get("hide_password"):
+                continue
+            tx = dx + dw * layout.get(field+"_x", .10)
+            ty = dy + dh * (1-layout.get(field+"_y", default_y))
+            c.setFont("Helvetica-Bold", min(11, dw/22, dh/9))
+            c.setFillColor(colors.white)
+            text_width = c.stringWidth(str(value), "Helvetica-Bold", min(11, dw/22, dh/9))
+            c.rect(tx-2, ty-2, text_width+4, min(11, dw/22, dh/9)+4, stroke=0, fill=1)
+            c.setFillColor(colors.black)
+            c.drawString(tx, ty, str(value))
+        return
+
     # ── Background ────────────────────────────────────────────────────────────
     c.setFillColor(colors.white)
     c.setStrokeColor(BORDER_GREY)
@@ -277,8 +300,9 @@ def generate_cards_pdf(cards: List[Dict[str, Any]], batch_info: Dict[str, Any]) 
     card_img_val = batch_info.get("card_image")
     if card_img_val and "_card_image_buf" not in batch_info:
         pil_card = _load_card_image(card_img_val)
-        if pil_card:
-            batch_info["_card_image_buf"] = _pil_to_reportlab(pil_card)
+        if not pil_card:
+            raise ValueError("Invalid custom card artwork")
+        batch_info["_card_image_buf"] = _pil_to_reportlab(pil_card)
 
     for page_start in range(0, len(cards), CARD_COLS * CARD_ROWS):
         page_cards = cards[page_start: page_start + CARD_COLS * CARD_ROWS]

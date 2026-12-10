@@ -13,16 +13,23 @@ class CardCapacityError(ValueError):
 
 
 class MikroTikService:
-    def __init__(self):
+    def __init__(self, connection_config=None):
+        self._connection_config = connection_config
         self._demo_users = [
             {"id": "*1", "name": "user_demo_1", "uptime": "1d 2h", "bytes-out": "10485760"},
             {"id": "*2", "name": "user_demo_2", "uptime": "5h 10m", "bytes-out": "5242880"},
             {"id": "*3", "name": "user_demo_3", "uptime": "25m 12s", "bytes-out": "1048576"},
         ]
 
+    @property
+    def demo_mode(self):
+        return settings.MIKROTIK_DEMO_MODE if self._connection_config is None else False
+
     def _get_api(self):
-        if settings.MIKROTIK_DEMO_MODE:
+        if self.demo_mode:
             return None
+        if self._connection_config is not None:
+            return create_routeros_connection(**self._connection_config)
         return create_routeros_connection(
             host=settings.MIKROTIK_HOST,
             username=settings.MIKROTIK_USERNAME,
@@ -31,7 +38,7 @@ class MikroTikService:
         )
 
     def get_status(self):
-        if settings.MIKROTIK_DEMO_MODE:
+        if self.demo_mode:
             return {
                 "platform": "MikroTik RouterOS (Demo)",
                 "board-name": "RB750Gr3 (Demo)",
@@ -52,8 +59,17 @@ class MikroTikService:
             if connection:
                 connection.disconnect()
 
+    def get_profiles(self):
+        if self.demo_mode:
+            return ["1 Day", "1 Week", "1 Month"]
+        connection = self._get_api()
+        try:
+            return sorted({str(row["name"]) for row in connection.get_api().get_resource("/ip/hotspot/user/profile").get() if row.get("name")})
+        finally:
+            connection.disconnect()
+
     def get_active_users(self):
-        if settings.MIKROTIK_DEMO_MODE:
+        if self.demo_mode:
             return list(self._demo_users)
 
         connection = self._get_api()
@@ -67,7 +83,7 @@ class MikroTikService:
 
     def disconnect_user(self, name: str) -> bool:
         """Disconnect an active hotspot user."""
-        if settings.MIKROTIK_DEMO_MODE:
+        if self.demo_mode:
             before = len(self._demo_users)
             self._demo_users = [u for u in self._demo_users if u.get("name") != name and u.get("id") != name]
             removed = len(self._demo_users) < before
@@ -126,7 +142,7 @@ class MikroTikService:
         existing_names = set()
         connection = None
         users_resource = None
-        if not settings.MIKROTIK_DEMO_MODE:
+        if not self.demo_mode:
             connection = self._get_api()
             try:
                 api = connection.get_api()
@@ -176,7 +192,7 @@ class MikroTikService:
 
     def reboot_router(self) -> dict:
         """Send reboot command to MikroTik router or simulate in demo mode."""
-        if settings.MIKROTIK_DEMO_MODE:
+        if self.demo_mode:
             logger.info("[DEMO] Router reboot command executed.")
             return {
                 "ok": True,
@@ -195,7 +211,7 @@ class MikroTikService:
 
     def add_custom_cards(self, cards: list, profile: str):
         """Add owner's custom cards to MikroTik hotspot users."""
-        if not settings.MIKROTIK_DEMO_MODE:
+        if not self.demo_mode:
             connection = self._get_api()
             try:
                 api = connection.get_api()

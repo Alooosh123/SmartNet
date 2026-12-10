@@ -16,6 +16,9 @@ from PIL import Image
 from api.dependencies import get_current_cards_user
 from database import models, schemas, database
 from services.mikrotik_service import CardCapacityError, mikrotik_service
+from services.client_router_service import service_for_user
+from services.pdf_generator import _load_card_image
+import asyncio
 from services.pdf_service import pdf_service
 
 router = APIRouter(prefix="/cards", tags=["cards"])
@@ -77,8 +80,15 @@ async def generate_cards(
     if req.length < 4 or req.length > 16:
         raise HTTPException(status_code=400, detail="طول اسم المستخدم يجب أن يكون بين 4 و 16")
 
+    service = service_for_user(current_user)
+    if current_user.get("role") != "admin" and req.card_image and not req.card_image.startswith("data:"):
+        raise HTTPException(400, "ارفع صورة التصميم من جهازك.")
+    if req.card_image and _load_card_image(req.card_image) is None:
+        raise HTTPException(400, "صورة الكرت غير صالحة.")
     try:
-        cards = mikrotik_service.generate_cards(req.count, req.profile, req.length)
+        if not service.demo_mode and current_user.get("role") != "admin" and req.profile not in await asyncio.to_thread(service.get_profiles):
+            raise HTTPException(400, "الفئة غير موجودة على راوتر شبكتك.")
+        cards = await asyncio.to_thread(service.generate_cards, req.count, req.profile, req.length)
         batch = models.CardBatch(
             profile=req.profile,
             count=req.count,
@@ -93,6 +103,7 @@ async def generate_cards(
             hide_password=req.hide_password,
             profile=req.profile,
             card_image=req.card_image,
+            card_layout=req.card_layout,
         )
         batch.pdf_path = pdf_path
 
@@ -113,6 +124,9 @@ async def generate_cards(
         await db.commit()
         await db.refresh(batch)
         return batch
+    except HTTPException:
+        await db.rollback()
+        raise
     except CardCapacityError as exc:
         await db.rollback()
         raise HTTPException(status_code=409, detail="الأرقام المتاحة لا تكفي للدفعة. زد طول اسم المستخدم.") from exc
@@ -156,9 +170,15 @@ async def generate_custom_cards(
     if not cleaned_cards:
         raise HTTPException(status_code=400, detail="لم يتم العثور على كروت صالحة")
 
+    service = service_for_user(current_user)
+    if current_user.get("role") != "admin" and req.card_image and not req.card_image.startswith("data:"):
+        raise HTTPException(400, "ارفع صورة التصميم من جهازك.")
+    if req.card_image and _load_card_image(req.card_image) is None:
+        raise HTTPException(400, "صورة الكرت غير صالحة.")
     try:
-        # Add to router
-        mikrotik_service.add_custom_cards(cleaned_cards, req.profile)
+        if not service.demo_mode and current_user.get("role") != "admin" and req.profile not in await asyncio.to_thread(service.get_profiles):
+            raise HTTPException(400, "الفئة غير موجودة على راوتر شبكتك.")
+        await asyncio.to_thread(service.add_custom_cards, cleaned_cards, req.profile)
 
         # Save batch
         batch = models.CardBatch(
@@ -176,6 +196,7 @@ async def generate_custom_cards(
             hide_password=req.hide_password,
             profile=req.profile,
             card_image=req.card_image,
+            card_layout=req.card_layout,
         )
         batch.pdf_path = pdf_path
 
@@ -199,6 +220,9 @@ async def generate_custom_cards(
         await db.commit()
         await db.refresh(batch)
         return batch
+    except HTTPException:
+        await db.rollback()
+        raise
     except Exception as e:
         await db.rollback()
         logger.exception("Card generation failed")

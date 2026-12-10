@@ -11,6 +11,12 @@ async def generate_reply(user: str, message: str, plan: str = "monthly") -> Dict
     api_key = settings.OPENAI_API_KEY or os.environ.get('OPENAI_API_KEY')
     msg_clean = message.strip()
 
+    if any(word in msg_clean for word in ["كيف أربط راوتر", "كيف اضيف الراوتر", "كيف أضيف الراوتر"]):
+        return {"text":"افتح شبكتي والراوتر، وأدخل عنوان IP المخصص لحسابك وبيانات حساب RouterOS عبر API-SSL. لا ترسل كلمات المرور في المحادثة.", "model":"smartnet-guide", "meta":{}}
+    if "كيف أضيف فئات" in msg_clean:
+        return {"text":"افتح كروت الهوت سبوت، ثم فئات شبكتي، واحفظ اسم الفئة واسم Profile الموجود على الراوتر. استخدم جلب فئات الراوتر للتحقق من الأسماء.", "model":"smartnet-guide", "meta":{}}
+    if "كيف أطبع الكروت" in msg_clean:
+        return {"text":"افتح كروت الهوت سبوت، وارفع صورة التصميم، واضبط مواضع بيانات الدخول في المعاينة ثم اختر الفئة والعدد وولّد PDF.", "model":"smartnet-guide", "meta":{}}
     if not api_key:
         lower = msg_clean.lower()
         if any(k in lower for k in ['صلاحيات', 'صلاحياتي', 'مميزات باقتي', 'باقتي']):

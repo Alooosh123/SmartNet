@@ -37,6 +37,7 @@ const nav = [
 const clientNav = [
   { id: "overview", label: "حسابي", icon: Activity },
   { id: "chat", label: "المساعد والدعم", icon: MessageCircle },
+  { id: "network", label: "شبكتي والراوتر", icon: Router },
 ];
 
 function BrandMark({ small = false }) {
@@ -235,6 +236,17 @@ function App() {
   const [search, setSearch] = useState("");
   const [count, setCount] = useState(20);
   const [profile, setProfile] = useState("1 Day");
+  const [artwork, setArtwork] = useState(null);
+  const [layout, setLayout] = useState({user_x:.10,user_y:.70,pass_x:.10,pass_y:.84});
+  const [categories, setCategories] = useState([]);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryProfile, setCategoryProfile] = useState("");
+  const [routerInfo, setRouterInfo] = useState(null);
+  const [routerHost, setRouterHost] = useState("");
+  const [routerUser, setRouterUser] = useState("");
+  const [routerPassword, setRouterPassword] = useState("");
+  const [routerProfiles, setRouterProfiles] = useState([]);
+  const [networkBusy, setNetworkBusy] = useState(false);
   const [generating, setGenerating] = useState(false);
 
   const logout = useCallback(() => {
@@ -346,7 +358,7 @@ function App() {
       }
       if (results[1].status === "fulfilled") setChatQuota(results[1].value);
       if (results[2].status === "fulfilled") setChatMessages(results[2].value);
-      if (results[3].status === "fulfilled") setRouter(results[3].value);
+      if (results[3].status === "fulfilled") setRouter(results[3].value); else setRouter(null);
       setHealth(null); setUsers([]); setClients([]);
       setNetworkActionRequests([]); setNetworkObservations([]); setPaymentReconciliation(null);
       const failed = results.filter(x => x.status === "rejected");
@@ -371,12 +383,44 @@ function App() {
     catch (err) { setError(err.message); }
   }
 
+  useEffect(()=>{
+    setArtwork(null); setCategories([]); setRouterInfo(null); setRouterProfiles([]); setRouterPassword(""); setRouterHost(""); setRouterUser(""); setCategoryName(""); setCategoryProfile(""); setProfile("1 Day");
+    if (!token || role !== "client") return;
+    let active=true;
+    api("/client/network/router",token).then(data=>{if(active)setRouterInfo(data)}).catch(()=>{});
+    api("/client/network/categories",token).then(data=>{if(active)setCategories(data)}).catch(()=>{});
+    return ()=>{active=false};
+  },[token,role]);
+  async function loadProfiles() {
+    try { const data=await api("/client/network/profiles",token); setRouterProfiles(data.profiles); } catch(err){setError(err.message);}
+  }
+  async function connectRouter(event) {
+    event.preventDefault(); setNetworkBusy(true); setError("");
+    try {
+      const result=await api("/client/network/router",token,{method:"POST",body:JSON.stringify({host:routerHost,username:routerUser,password:routerPassword})});
+      setRouterInfo(result);setRouterProfiles(result.profiles);setRouter(result.status);if(result.profiles.length)setProfile(result.profiles[0]);setNotice("تم التحقق من الاتصال براوتر شبكتك.");
+    }catch(err){setError(err.message)}finally{setRouterPassword("");setNetworkBusy(false)}
+  }
+  async function removeRouter() {
+    await action(async()=>{await api("/client/network/router",token,{method:"DELETE"});setRouterInfo({connected:false});setRouterProfiles([]);setRouter(null);},"تم فصل الربط.");
+  }
+  async function addCategory(event) {
+    event.preventDefault();
+    await action(async()=>{const result=await api("/client/network/categories",token,{method:"POST",body:JSON.stringify({name:categoryName,profile:categoryProfile})});setCategories(old=>[...old,result]);setProfile(result.profile);setCategoryName("");setCategoryProfile("");},"تم حفظ الفئة لحسابك.");
+  }
+  async function readArtwork(event) {
+    const file=event.target.files?.[0]; if(!file)return;
+    setError("");
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>5*1024*1024){setError("اختر صورة JPG أو PNG أو WEBP بحجم لا يتجاوز 5 ميجابايت.");return;}
+    const reader=new FileReader();
+    reader.onload=()=>setArtwork(String(reader.result)); reader.onerror=()=>setError("تعذر قراءة الصورة."); reader.readAsDataURL(file);
+  }
   async function generateCards(event) {
     event.preventDefault(); setGenerating(true);
     await action(async () => {
       const batch = await api("/cards/generate", token, {
         method: "POST",
-        body: JSON.stringify({ count: Number(count), profile, length: 8, hide_password: false }),
+        body: JSON.stringify({ count: Number(count), profile, length: 8, hide_password: false, card_image: artwork, card_layout: artwork ? layout : null }),
       });
       const blob = await api(`/cards/${batch.id}/pdf`, token);
       const url = URL.createObjectURL(blob);
@@ -572,7 +616,7 @@ function App() {
             <Stat icon={CreditCard} label="الباقة الحالية" value={userProfile?.plan || "—"} note="نوع الاشتراك"/>
             <Stat icon={CalendarClock} label="تاريخ الانتهاء" value={userProfile?.subscription_expires ? new Date(userProfile.subscription_expires).toLocaleDateString("ar") : "—"} note="موعد انتهاء الاشتراك"/>
             <Stat icon={MessageCircle} label="المتبقي من رسائل اليوم" value={chatQuota?.unlimited ? "∞" : (chatQuota?.remaining_today ?? "—")} note={chatQuota?.daily_limit ? `${chatQuota.used_today}/${chatQuota.daily_limit} مستخدمة` : "حسب باقتك"}/>
-            <Stat icon={Wifi} label="الراوتر" value={router?.version || "متصل عبر الإدارة"} note="حالة الشبكة"/>
+            <Stat icon={Wifi} label="الراوتر" value={router?.version || "غير متصل"} note="حالة الشبكة"/>
           </div>
           <div className="two-col">
             <div className="panel glass"><div className="panel-head"><h3><ShieldCheck size={18}/> صلاحيات حسابك</h3></div>
@@ -585,13 +629,14 @@ function App() {
             <div className="panel glass"><div className="panel-head"><h3><MessageCircle size={18}/> الدعم الذكي</h3></div>
               <p className="muted">استخدم المساعد للاستفسار عن باقتك أو مشاكل الاتصال أو طلب الدعم.</p>
               <button className="primary full" onClick={()=>setPage("chat")}>فتح المساعد الذكي</button>
-              {userProfile?.can_reboot_network && <button className="danger-btn full" onClick={reboot}><Power size={16}/> إعادة تشغيل الشبكة</button>}
+              {userProfile?.can_reboot_network && routerInfo?.demo && <button className="danger-btn full" onClick={reboot}><Power size={16}/> إعادة تشغيل الشبكة</button>}
             </div>
           </div>
         </section>)}
+        {page==="network" && !isAdmin && <section className="page-section"><div className="section-intro"><div><h2>شبكتي والراوتر</h2><p className="muted">ربط راوتر MikroTik عبر API-SSL على المنفذ 8729.</p></div></div><div className="panel glass"><h3>بيانات الاتصال</h3><p className="muted">{routerInfo?.demo?"وضع المحاكاة مفعّل؛ لا يتم الاتصال بأجهزة حقيقية.":routerInfo?.connected?"تم ربط "+routerInfo.host:"لم يتم ربط راوتر خاص بحسابك."}</p><form className="form-stack" onSubmit={connectRouter}><label>IP الراوتر<input value={routerHost} onChange={e=>setRouterHost(e.target.value)} placeholder="192.168.88.2" required/></label><label>اسم مستخدم الراوتر<input value={routerUser} onChange={e=>setRouterUser(e.target.value)} autoComplete="off" required/></label><label>كلمة مرور الراوتر<input type="password" value={routerPassword} onChange={e=>setRouterPassword(e.target.value)} autoComplete="new-password" required/></label><button className="primary" disabled={networkBusy || routerInfo?.demo}>{networkBusy?"جارٍ الاتصال...":"اختبار الاتصال والربط"}</button></form><p className="muted">يجب أن تخصص الإدارة عنواناً خاصاً لحسابك، مع شهادة TLS صحيحة وحساب RouterOS محدود الصلاحيات. بيانات الدخول تبقى في ذاكرة الخادم إلى أن تفصل الربط أو تعيد تشغيل الخادم.</p>{routerInfo?.connected&&<button className="secondary" onClick={removeRouter}>فصل الراوتر</button>}</div></section>}
         {page==="chat" && !isAdmin && <section className="page-section">
           <div className="section-intro"><div><h2>المساعد الذكي والدعم</h2><p className="muted">محادثتك خاصة بحسابك، وتُحفظ للرجوع إليها.</p></div><span className="status-pill good">{chatQuota?.unlimited ? "رسائل غير محدودة" : `المتبقي: ${chatQuota?.remaining_today ?? "—"}`}</span></div>
-          <div className="panel chat-panel">
+          <div className="panel chat-panel"><div className="chat-suggestions"><b>اقتراحات لبدء المحادثة</b><div className="row-actions">{["ما حالة الراوتر؟","ما هي صلاحيات باقتي؟","كيف أضيف فئات كروت لشبكتي؟","كيف أربط راوتر MikroTik؟","كيف أطبع الكروت بتصميم خاص؟","الشبكة بطيئة، كيف أشخص المشكلة؟"].map(q=><button key={q} className="secondary" type="button" onClick={()=>setChatDraft(q)}>{q}</button>)}</div><small className="muted">لا ترسل كلمة مرور الراوتر في المحادثة. استخدم صفحة شبكتي للربط.</small></div>
             <div className="chat-messages">
               {chatMessages.map(item=><div key={item.id} className={item.sender==="client"?"chat-row own":"chat-row"}>
                 <div className="chat-avatar">{item.sender==="client"?"أنت":<img src={assistantAvatar} alt="مساعد أساس"/>}</div>
@@ -640,8 +685,10 @@ function App() {
         </section>}
         {page==="cards" && <section className="page-section">
           <div className="section-intro"><div><h2>إصدار كروت Hotspot</h2><p className="muted">إنشاء حسابات على الراوتر وإنتاج ورقة PDF للطباعة.</p></div></div>
+          {!isAdmin&&<div className="panel glass"><div className="panel-head"><h3>فئات شبكتي</h3><button className="secondary" onClick={loadProfiles}>جلب فئات الراوتر</button></div><form className="generate-form" onSubmit={addCategory}><label>اسم الفئة<input value={categoryName} onChange={e=>setCategoryName(e.target.value)} maxLength={80} placeholder="500 ريال" required/></label><label>اسم الفئة في الراوتر<input value={categoryProfile} onChange={e=>setCategoryProfile(e.target.value)} maxLength={80} list="router-profiles" placeholder="500" required/><datalist id="router-profiles">{routerProfiles.map(p=><option key={p} value={p}/>)}</datalist></label><button className="primary">إضافة فئة</button></form><p className="muted">الفئة تحفظ باسم حسابك وتربط باسم Profile موجود على الراوتر. لا تنشئ Profile على الجهاز تلقائياً.</p>{categories.map(c=><div key={c.id} className="row-actions"><span>{c.name} — {c.profile}</span><button className="table-action danger" onClick={()=>action(async()=>{await api("/client/network/categories/"+c.id,token,{method:"DELETE"});setCategories(old=>old.filter(x=>x.id!==c.id));setProfile("1 Day");},"تم حذف الفئة.")}>حذف</button></div>)}</div>}
+          <div className="panel glass"><h3>تصميم الكرت الخاص بك</h3><p className="muted">ارفع صورة التصميم كاملة، وحدد موضع رقم المستخدم وكلمة المرور كنسبة من عرض وارتفاع الصورة.</p><label>صورة الكرت<input id="card-artwork-file" type="file" accept="image/png,image/jpeg,image/webp" onChange={readArtwork}/></label>{artwork&&<><div className="card-art-preview"><img src={artwork} alt="تصميم الكرت"/><span style={{left:layout.user_x*100+"%",top:layout.user_y*100+"%"}}>12345678</span><span style={{left:layout.pass_x*100+"%",top:layout.pass_y*100+"%"}}>87654321</span></div><div className="detail-grid">{[["user_x","موضع المستخدم أفقي"],["user_y","موضع المستخدم عمودي"],["pass_x","موضع كلمة المرور أفقي"],["pass_y","موضع كلمة المرور عمودي"]].map(([key,label])=><label key={key}>{label}<input type="range" min={key.endsWith("_x")?2:8} max={key.endsWith("_x")?65:92} value={Math.round(layout[key]*100)} onChange={e=>setLayout(old=>({...old,[key]:Number(e.target.value)/100}))}/></label>)}</div><button className="secondary" onClick={()=>{setArtwork(null);const input=document.getElementById("card-artwork-file");if(input)input.value="";}}>إزالة التصميم</button></>}</div>
           <div className="panel generator"><div><h3><Plus size={18}/> دفعة جديدة</h3><p className="muted">تأكد من وجود Profile بنفس الاسم على جهاز MikroTik قبل التوليد.</p></div>
-            <form className="generate-form" onSubmit={generateCards}><label>عدد الكروت<input type="number" min="1" max="1000" value={count} onChange={e=>setCount(e.target.value)} required/></label><label>Profile<select value={profile} onChange={e=>setProfile(e.target.value)}><option>1 Day</option><option>1 Week</option><option>1 Month</option></select></label><button className="primary" disabled={generating}><FileDown size={17}/>{generating?"جارٍ التوليد...":"توليد وتنزيل PDF"}</button></form>
+            <form className="generate-form" onSubmit={generateCards}><label>عدد الكروت<input type="number" min="1" max={!isAdmin&&userProfile?.plan==="semi_annual"?100:1000} value={count} onChange={e=>setCount(e.target.value)} required/></label><label>Profile<select value={profile} onChange={e=>setProfile(e.target.value)}>{Array.from(new Set([...(routerInfo?.connected ? routerProfiles : ["1 Day","1 Week","1 Month"]),...categories.map(c=>c.profile)])).map(p=><option key={p} value={p}>{categories.find(c=>c.profile===p)?.name||p}</option>)}</select></label><button className="primary" disabled={generating}><FileDown size={17}/>{generating?"جارٍ التوليد...":"توليد وتنزيل PDF"}</button></form>
           </div>
           <div className="panel glass"><div className="panel-head"><h3>سجل الدفعات</h3><span className="muted">{batches.length} دفعة</span></div><BatchTable batches={batches} onDownload={async id=>{try{const blob=await api(`/cards/${id}/pdf`,token);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`smartnet_batch_${id}.pdf`;a.click();URL.revokeObjectURL(url);}catch(e){setError(e.message);}}}/></div>
         </section>}

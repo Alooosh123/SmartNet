@@ -19,7 +19,7 @@ from database import models
 from services.auth_service import auth_service
 from services.subscription_agent import subscription_agent_loop
 from services.network_observer import network_observer_loop
-from api.routes import auth, mikrotik, cards, client, wallet_monitor, automation
+from api.routes import auth, mikrotik, cards, client, wallet_monitor, automation, client_network
 from services.mcp_server import SmartNetAdminBearerMiddleware, create_mcp_http_app, mcp_server
 
 logger = logging.getLogger(__name__)
@@ -228,6 +228,10 @@ def _rate_limit_policy(method: str, path: str):
         return ("card-generation", 10, 60)
     if path == "/cards/upload-image":
         return ("card-image-upload", 5, 60)
+    if path == "/client/network/router":
+        return ("client-router-connect", 3, 60)
+    if path == "/client/network/categories":
+        return ("client-category-create", 10, 60)
     if path == "/client/chat":
         return ("client-chat", 30, 60)
     return None
@@ -279,6 +283,7 @@ app.include_router(auth.router)
 app.include_router(mikrotik.router)
 app.include_router(cards.router)
 app.include_router(client.router)
+app.include_router(client_network.router)
 app.include_router(wallet_monitor.router)
 app.include_router(automation.router)
 if mcp_http_app is not None:
