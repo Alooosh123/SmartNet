@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 const capture = async (page, name) => test.info().attach(name, {body: await page.screenshot({fullPage:true, animations:"disabled", mask:[page.locator('input[type="password"]')]}), contentType:"image/png"});
 
-const username = "e2e-portal-customer";
+const username = "e2e-portal-customer-" + Date.now();
 const customerPassword = "SmartNet-customer-password-2026!";
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGMUqQhgwAaYsIoOWgkAsPQA7HvjDaMAAAAASUVORK5CYII=",
@@ -47,7 +47,7 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   await expect(requestRow.getByText("بانتظار الدفع")).toBeVisible();
 
   const paymentPrompts = [
-    "bankref-browser-e2e",
+    "bankref-browser-e2e-" + Date.now(),
     "100",
     "Verified against isolated statement fixture",
   ];
@@ -80,7 +80,7 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   // Generate credentials and download the private PDF via the normal portal UI.
   await page.getByRole("button", { name: "كروت الهوت سبوت" }).click();
   await page.getByLabel("عدد الكروت").fill("2");
-  await page.getByLabel("Profile", {exact:true}).selectOption({ label: "1 Day" });
+  await page.locator(".generator select").selectOption({ label: "1 Day" });
   await page.getByLabel("اسم الفئة", {exact:true}).fill("500 ريال");
   await page.getByLabel("اسم الفئة في الراوتر").fill("1 Day");
   await page.getByRole("button",{name:"إضافة فئة"}).click();
@@ -92,6 +92,9 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/^smartnet_batch_\d+\.pdf$/);
   await capture(page, "07-card-generation");
+  await page.getByRole("button", {name:"شبكتي والراوتر"}).click();
+  await expect(page.getByLabel("IP الراوتر")).toBeVisible();
+  await capture(page, "11-client-router");
 
   // Free-text chat can explain an action, but it must not reboot the router.
   await page.getByRole("button", { name: "المساعد والدعم" }).click();
@@ -102,6 +105,12 @@ test("customer registration -> manual review -> activation -> portal -> chat -> 
   await expect(page.getByText(/لا أنفذها من رسالة محادثة/)).toBeVisible();
   await capture(page, "08-chat");
 
+  await adminPage.getByRole("button",{name:"المشتركون"}).click();
+  await capture(adminPage,"12-admin-clients");
+  await adminPage.getByRole("button",{name:"الراوتر والمستخدمون"}).click();
+  await capture(adminPage,"13-admin-router");
+  await adminPage.getByRole("button",{name:"كروت الهوت سبوت"}).click();
+  await capture(adminPage,"14-admin-cards");
   await adminContext.close();
 });
 
